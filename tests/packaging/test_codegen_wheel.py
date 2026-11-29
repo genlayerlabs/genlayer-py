@@ -29,7 +29,7 @@ def test_generated_types_from_installed_wheel(tmp_path):
             "--with",
             "mypy==2.4.1",
             "python",
-            str(repository / "scripts/check-generated-types.py"),
+            str(repository / "support/scripts/check-generated-types.py"),
         ],
         cwd=tmp_path,
         check=True,

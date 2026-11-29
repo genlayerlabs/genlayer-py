@@ -36,7 +36,7 @@ jobs:
           fi
 
       - name: Generate API docs
-        run: python scripts/generate-api-docs.py
+        run: python support/scripts/generate-api-docs.py
 
       - name: Generate docs repo token
         id: app-token

@@ -1,7 +1,7 @@
 name: Publish Package to PyPI
 
 # Tag-driven publish. Releases are cut by a human (or Claude via the
-# release skill) with scripts/release.sh. The release commit (version,
+# release skill) with support/scripts/release.sh. The release commit (version,
 # lockfile, CHANGELOG.md) is always made on the vX.Y-dev branch: an RC
 # is tagged there, a final is tagged by `release.sh --promote` after
 # the stable branch was fast-forwarded to that commit. This workflow
@@ -40,15 +40,15 @@ jobs:
         run: |
           TAG_VERSION="${GITHUB_REF_NAME#v}"
           PKG_VERSION="$(grep -E '^version = ' pyproject.toml | head -1 | sed -E 's/version = "([^"]+)"/\1/')"
-          NORMALIZED_VERSION="$(python scripts/release_version.py verify-tag "$TAG_VERSION" "$PKG_VERSION")"
-          EXPECTED_BRANCH="$(python scripts/release_version.py branch "$TAG_VERSION")"
+          NORMALIZED_VERSION="$(python support/scripts/release_version.py verify-tag "$TAG_VERSION" "$PKG_VERSION")"
+          EXPECTED_BRANCH="$(python support/scripts/release_version.py branch "$TAG_VERSION")"
           git fetch --no-tags origin \
             "refs/heads/$EXPECTED_BRANCH:refs/remotes/origin/$EXPECTED_BRANCH"
           TAG_COMMIT="$(git rev-parse "${GITHUB_REF_NAME}^{commit}")"
           BRANCH_HEAD="$(git rev-parse "origin/$EXPECTED_BRANCH")"
           if [ "$TAG_COMMIT" != "$BRANCH_HEAD" ]; then
             echo "Tag $GITHUB_REF_NAME points to $TAG_COMMIT, but $EXPECTED_BRANCH is at $BRANCH_HEAD." >&2
-            echo "Re-cut the release from the current owning branch head via scripts/release.sh." >&2
+            echo "Re-cut the release from the current owning branch head via support/scripts/release.sh." >&2
             exit 1
           fi
           echo "Tag $GITHUB_REF_NAME matches package $NORMALIZED_VERSION and $EXPECTED_BRANCH@$BRANCH_HEAD."
@@ -73,7 +73,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           RELEASE_FLAGS=()
-          if [ "$(python scripts/release_version.py is-prerelease "$GITHUB_REF_NAME")" = "true" ]; then
+          if [ "$(python support/scripts/release_version.py is-prerelease "$GITHUB_REF_NAME")" = "true" ]; then
             RELEASE_FLAGS+=(--prerelease)
           fi
           NOTES="$(awk -v ver="$GITHUB_REF_NAME" '

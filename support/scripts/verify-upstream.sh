@@ -78,7 +78,7 @@ if [ "$HEAD_SHA" != "$UPSTREAM_SHA" ]; then
     echo "::error::Upstream has changed, aborting release..."
     echo "::error::This means new commits have been pushed to '$UPSTREAM_BRANCH_NAME' since this workflow started"
     echo "::error::Please restart the release workflow to include the latest changes"
-    
+
     # Show the commits that differ
     echo "::error::Commits in upstream not in HEAD:"
     if ! git log --oneline "$HEAD_SHA..$UPSTREAM_SHA" 2>/dev/null; then
@@ -87,4 +87,4 @@ if [ "$HEAD_SHA" != "$UPSTREAM_SHA" ]; then
     exit 1
 fi
 
-echo "✅ Verified upstream branch has not changed, continuing with release..." 
+echo "✅ Verified upstream branch has not changed, continuing with release..."

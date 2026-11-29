@@ -53,9 +53,7 @@ def _extra_cid(extra_cid: Optional[ExtraCidLike]) -> bytes:
     return bytes(extra_cid)
 
 
-def _sender(
-    self: "GenLayerClient", account: Optional[LocalAccount]
-) -> LocalAccount:
+def _sender(self: "GenLayerClient", account: Optional[LocalAccount]) -> LocalAccount:
     acct = account or self.local_account
     if acct is None:
         raise GenLayerError("No account provided and client has no local_account")
@@ -97,9 +95,7 @@ def _build(
 # --- read methods -----------------------------------------------------
 
 
-def vested_amount(
-    self: "GenLayerClient", vesting_contract_address: AddressLike
-) -> int:
+def vested_amount(self: "GenLayerClient", vesting_contract_address: AddressLike) -> int:
     return _vesting(self, vesting_contract_address).functions.vestedAmount().call()
 
 
@@ -113,9 +109,7 @@ def withdrawable_amount(
     self: "GenLayerClient", vesting_contract_address: AddressLike
 ) -> int:
     return (
-        _vesting(self, vesting_contract_address)
-        .functions.withdrawableAmount()
-        .call()
+        _vesting(self, vesting_contract_address).functions.withdrawableAmount().call()
     )
 
 
@@ -150,8 +144,7 @@ def get_vesting_state(
         "vesting_stopped": contract.functions.vestingStopped().call(),
         "total_withdrawn": contract.functions.totalWithdrawn().call(),
         "vested_at_revocation": contract.functions.vestedAtRevocation().call(),
-        "total_amount_at_revocation": contract.functions.totalAmountAtRevocation()
-        .call(),
+        "total_amount_at_revocation": contract.functions.totalAmountAtRevocation().call(),
         "revoked_at": contract.functions.revokedAt().call(),
         "vesting_stopped_at": contract.functions.vestingStoppedAt().call(),
         "vested_at_stop": contract.functions.vestedAtStop().call(),
@@ -171,9 +164,7 @@ def get_vesting_stake_info(
     contract = _vesting(self, vesting_contract_address)
     validator_address = self.w3.to_checksum_address(validator)
     return {
-        "deposited": contract.functions.depositedPerValidator(
-            validator_address
-        ).call(),
+        "deposited": contract.functions.depositedPerValidator(validator_address).call(),
         "pending_exit_deposited": contract.functions.pendingExitDeposited(
             validator_address
         ).call(),
@@ -184,9 +175,7 @@ def get_validator_wallets(
     self: "GenLayerClient", vesting_contract_address: AddressLike
 ) -> List[ChecksumAddress]:
     return (
-        _vesting(self, vesting_contract_address)
-        .functions.getValidatorWallets()
-        .call()
+        _vesting(self, vesting_contract_address).functions.getValidatorWallets().call()
     )
 
 
@@ -194,9 +183,7 @@ def validator_wallet_count(
     self: "GenLayerClient", vesting_contract_address: AddressLike
 ) -> int:
     return (
-        _vesting(self, vesting_contract_address)
-        .functions.validatorWalletCount()
-        .call()
+        _vesting(self, vesting_contract_address).functions.validatorWalletCount().call()
     )
 
 

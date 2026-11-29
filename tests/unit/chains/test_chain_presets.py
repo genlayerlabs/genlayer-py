@@ -20,9 +20,7 @@ from genlayer_py.types import GenLayerChain
 
 def test_localnet_uses_the_canonical_local_studio_chain_id():
     assert localnet.id == 61127
-    assert localnet.rpc_urls == {
-        "default": {"http": ["http://127.0.0.1:4000/api"]}
-    }
+    assert localnet.rpc_urls == {"default": {"http": ["http://127.0.0.1:4000/api"]}}
 
 
 def test_studio_devnet_is_exported_with_canonical_preview_coordinates():
@@ -43,8 +41,12 @@ def test_studio_devnet_is_exported_with_canonical_preview_coordinates():
     }
     assert studio_devnet.consensus_main_contract == studionet.consensus_main_contract
     assert studio_devnet.consensus_data_contract == studionet.consensus_data_contract
-    assert studio_devnet.consensus_main_contract is not studionet.consensus_main_contract
-    assert studio_devnet.consensus_data_contract is not studionet.consensus_data_contract
+    assert (
+        studio_devnet.consensus_main_contract is not studionet.consensus_main_contract
+    )
+    assert (
+        studio_devnet.consensus_data_contract is not studionet.consensus_data_contract
+    )
 
 
 def test_stable_studionet_coordinates_do_not_drift_with_preview_preset():

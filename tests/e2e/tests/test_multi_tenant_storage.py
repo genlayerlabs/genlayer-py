@@ -3,7 +3,7 @@ import os
 from dotenv import load_dotenv
 
 from genlayer_py import create_client, create_account
-from genlayer_py.chains import localnet, studionet, testnet_asimov
+from genlayer_py.chains import localnet, studionet, testnet_bradbury
 from genlayer_py.types import GenLayerTransaction
 from genlayer_py.client import GenLayerClient
 from genlayer_py.assertions import tx_execution_succeeded
@@ -51,7 +51,7 @@ def wait_for_triggered_transactions(
         ),
         pytest.param(
             {
-                "chain": testnet_asimov,
+                "chain": testnet_bradbury,
                 "account_kwargs_deployer": {
                     "account_private_key": account_private_key_3
                 },

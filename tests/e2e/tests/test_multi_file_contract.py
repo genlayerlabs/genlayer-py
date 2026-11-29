@@ -6,7 +6,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 from genlayer_py import create_client, create_account
-from genlayer_py.chains import localnet, studionet, testnet_asimov
+from genlayer_py.chains import localnet, studionet, testnet_bradbury
 from genlayer_py.assertions import tx_execution_succeeded
 
 # Load environment variables from .env file
@@ -69,7 +69,7 @@ def compute_multi_file_contract_code(contract_dir_path: Path) -> bytes:
         ),
         pytest.param(
             {
-                "chain": testnet_asimov,
+                "chain": testnet_bradbury,
                 "account_kwargs": {"account_private_key": account_private_key_1},
                 "contract_address_path": ["tx_data_decoded", "contract_address"],
                 "retries": 40,

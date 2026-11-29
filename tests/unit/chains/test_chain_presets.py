@@ -11,7 +11,6 @@ from genlayer_py.chains.studio_devnet import (
     studio_devnet,
 )
 from genlayer_py.chains.studionet import studionet
-from genlayer_py.chains.testnet_asimov import testnet_asimov
 from genlayer_py.chains.testnet_bradbury import testnet_bradbury
 from genlayer_py.staking.abi import STAKING_ABI
 from genlayer_py.chains.utils import is_studio_chain
@@ -58,7 +57,6 @@ def test_studio_chain_classification_includes_preview_but_not_public_testnet():
     assert is_studio_chain(localnet)
     assert is_studio_chain(studionet)
     assert is_studio_chain(studio_devnet)
-    assert not is_studio_chain(testnet_asimov)
     assert not is_studio_chain(testnet_bradbury)
 
 
@@ -66,7 +64,6 @@ def test_studio_presets_carry_the_studio_flag_and_testnets_do_not():
     assert localnet.is_studio
     assert studionet.is_studio
     assert studio_devnet.is_studio
-    assert not testnet_asimov.is_studio
     assert not testnet_bradbury.is_studio
 
 

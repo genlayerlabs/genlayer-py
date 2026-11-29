@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from genlayer_py.exceptions import GenLayerError
-from .testnet_asimov import testnet_asimov
 from .utils import is_studio_chain
 
 from typing import TYPE_CHECKING
@@ -14,9 +13,6 @@ def initialize_consensus_smart_contract(
     self: GenLayerClient,
     force_reset: bool = False,
 ) -> None:
-    if self.chain.id == testnet_asimov.id:
-        return
-
     has_static_consensus_contract = (
         self.chain.consensus_main_contract is not None
         and bool(self.chain.consensus_main_contract.get("address"))

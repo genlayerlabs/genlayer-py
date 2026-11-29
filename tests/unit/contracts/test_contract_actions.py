@@ -10,7 +10,7 @@ from web3 import Web3
 import genlayer_py.contracts.actions as contract_actions
 from genlayer_py.chains import localnet
 from genlayer_py.chains.studio_devnet import studio_devnet
-from genlayer_py.chains.testnet_asimov import testnet_asimov
+from genlayer_py.chains.testnet_bradbury import testnet_bradbury
 from genlayer_py.consensus.abi import CONSENSUS_MAIN_ABI
 from genlayer_py.exceptions import GenLayerError
 from genlayer_py.transactions.fees import (
@@ -303,7 +303,7 @@ def test_top_up_fees_sends_consensus_call(monkeypatch):
 
 
 def test_top_up_and_submit_appeal_sends_consensus_call_and_returns_tx_id(monkeypatch):
-    client = _make_client(ADD_TRANSACTION_ABI_WITH_FEES, chain_id=testnet_asimov.id)
+    client = _make_client(ADD_TRANSACTION_ABI_WITH_FEES, chain_id=testnet_bradbury.id)
     captured = {}
 
     def fake_send_consensus_call(**kwargs):
@@ -357,7 +357,7 @@ def test_encode_submit_appeal_uses_exact_decision_guarded_selector():
 
 
 def test_appeal_transaction_auto_resolves_latest_quote(monkeypatch):
-    client = _make_client(ADD_TRANSACTION_ABI_WITH_FEES, chain_id=testnet_asimov.id)
+    client = _make_client(ADD_TRANSACTION_ABI_WITH_FEES, chain_id=testnet_bradbury.id)
     captured = {}
 
     monkeypatch.setattr(
@@ -407,7 +407,7 @@ def test_appeal_transaction_auto_resolves_latest_quote(monkeypatch):
 
 
 def test_top_up_and_submit_appeal_auto_resolves_latest_quote(monkeypatch):
-    client = _make_client(ADD_TRANSACTION_ABI_WITH_FEES, chain_id=testnet_asimov.id)
+    client = _make_client(ADD_TRANSACTION_ABI_WITH_FEES, chain_id=testnet_bradbury.id)
     captured = {}
 
     monkeypatch.setattr(
@@ -450,7 +450,7 @@ def test_top_up_and_submit_appeal_auto_resolves_latest_quote(monkeypatch):
 
 
 def test_appeal_auto_quote_failure_is_actionable(monkeypatch):
-    client = _make_client(ADD_TRANSACTION_ABI_WITH_FEES, chain_id=testnet_asimov.id)
+    client = _make_client(ADD_TRANSACTION_ABI_WITH_FEES, chain_id=testnet_bradbury.id)
     monkeypatch.setattr(
         contract_actions,
         "get_appeal_quote",
@@ -465,7 +465,7 @@ def test_appeal_auto_quote_failure_is_actionable(monkeypatch):
 
 
 def test_get_appeal_quote_uses_consensus_data_without_full_transaction(monkeypatch):
-    client = _make_client(ADD_TRANSACTION_ABI_WITH_FEES, chain_id=testnet_asimov.id)
+    client = _make_client(ADD_TRANSACTION_ABI_WITH_FEES, chain_id=testnet_bradbury.id)
     quote_call = Mock(return_value=(42, 4_000, 321, 999))
     estimate = Mock(return_value=SimpleNamespace(call=quote_call))
     contract = SimpleNamespace(
@@ -488,7 +488,7 @@ def test_get_appeal_quote_uses_consensus_data_without_full_transaction(monkeypat
 
 
 def test_get_min_appeal_bond_returns_the_full_train_charge(monkeypatch):
-    client = _make_client(ADD_TRANSACTION_ABI_WITH_FEES, chain_id=testnet_asimov.id)
+    client = _make_client(ADD_TRANSACTION_ABI_WITH_FEES, chain_id=testnet_bradbury.id)
     monkeypatch.setattr(
         contract_actions,
         "get_appeal_quote",
@@ -509,7 +509,7 @@ def test_get_appeal_charge_returns_the_full_train_charge(monkeypatch):
 
 
 def test_can_appeal_passes_the_exact_active_decision_id(monkeypatch):
-    client = _make_client(ADD_TRANSACTION_ABI_WITH_FEES, chain_id=testnet_asimov.id)
+    client = _make_client(ADD_TRANSACTION_ABI_WITH_FEES, chain_id=testnet_bradbury.id)
     client.chain.appeals_contract = {
         "address": "0x4444444444444444444444444444444444444444",
         "abi": [],
@@ -533,7 +533,7 @@ def test_can_appeal_passes_the_exact_active_decision_id(monkeypatch):
 
 
 def test_can_appeal_returns_false_without_an_active_decision(monkeypatch):
-    client = _make_client(ADD_TRANSACTION_ABI_WITH_FEES, chain_id=testnet_asimov.id)
+    client = _make_client(ADD_TRANSACTION_ABI_WITH_FEES, chain_id=testnet_bradbury.id)
     client.chain.appeals_contract = {
         "address": "0x4444444444444444444444444444444444444444",
         "abi": [],
@@ -746,7 +746,7 @@ def test_can_appeal_on_studio_uses_the_active_decision_quote():
 
 
 def test_encode_submit_appeal_still_requires_a_decision_id_on_the_train_shape():
-    client = _make_client(CONSENSUS_MAIN_ABI, chain_id=testnet_asimov.id)
+    client = _make_client(CONSENSUS_MAIN_ABI, chain_id=testnet_bradbury.id)
 
     with pytest.raises(ValueError, match="submitAppeal requires expected_decision_id"):
         contract_actions._encode_submit_appeal_data(self=client, transaction_id=TX_ID)
@@ -1023,18 +1023,6 @@ def test_get_current_fee_policy_does_not_read_network_gas_price_when_disabled():
     assert policy["enabled"] is False
     assert policy["receiptGasPrice"] == 0
     assert client.w3.eth.gas_price_accesses == 0
-
-
-def test_asimov_chain_has_fee_contracts():
-    assert testnet_asimov.fee_manager_contract["address"] == (
-        "0x21737AA4bea8FF12E202BF1BAB23751A95617533"
-    )
-    assert testnet_asimov.rounds_storage_contract["address"] == (
-        "0x1F595c0D549DE0812F127508ea1039636CFA62Cc"
-    )
-    assert testnet_asimov.appeals_contract["address"] == (
-        "0x0F739Dd8f5322b9547c7d19a9621BC2ac8DF4089"
-    )
 
 
 def test_simulate_write_contract_passes_fee_policy_and_value_to_sim_call():

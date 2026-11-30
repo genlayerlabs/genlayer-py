@@ -12,4 +12,8 @@ class read_erc20(gl.contract.Contract):
 
     @gl.public.view
     def get_balance_of(self, account_address: str) -> int:
-        return gl.contract.get_at(self.token_contract).view().get_balance_of(account_address)
+        return (
+            gl.contract.get_at(self.token_contract)
+            .view()
+            .get_balance_of(account_address)
+        )

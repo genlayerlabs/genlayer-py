@@ -5,8 +5,7 @@ import tomllib
 
 import pytest
 
-
-MODULE_PATH = Path(__file__).parents[2] / "scripts" / "release_version.py"
+MODULE_PATH = Path(__file__).parents[2] / "support" / "scripts" / "release_version.py"
 SPEC = importlib.util.spec_from_file_location("release_version", MODULE_PATH)
 assert SPEC is not None and SPEC.loader is not None
 release_version = importlib.util.module_from_spec(SPEC)
@@ -103,9 +102,12 @@ def test_release_version_rejects_non_rc_or_noncanonical_versions(version):
 
 
 def test_release_tag_and_package_version_compare_after_normalization():
-    assert release_version.main(
-        ["release_version.py", "verify-tag", "v0.19.0-rc.1", "0.19.0rc1"]
-    ) == 0
+    assert (
+        release_version.main(
+            ["release_version.py", "verify-tag", "v0.19.0-rc.1", "0.19.0rc1"]
+        )
+        == 0
+    )
 
 
 @pytest.mark.parametrize(
@@ -145,9 +147,17 @@ def test_runs_verdict_reports_a_run_that_is_still_in_progress():
 
 
 def test_release_version_cli_checks_that_a_version_moves_forward(capsys):
-    assert release_version.main(["release_version.py", "assert-newer", "0.19.1", "0.19.0"]) == 0
+    assert (
+        release_version.main(["release_version.py", "assert-newer", "0.19.1", "0.19.0"])
+        == 0
+    )
     assert capsys.readouterr().out.strip() == "0.19.1"
-    assert release_version.main(["release_version.py", "assert-newer", "0.19.1-rc.1", "0.19.1"]) == 2
+    assert (
+        release_version.main(
+            ["release_version.py", "assert-newer", "0.19.1-rc.1", "0.19.1"]
+        )
+        == 2
+    )
     assert "not newer than 0.19.1" in capsys.readouterr().err
 
 

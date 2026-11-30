@@ -3,7 +3,6 @@ import rlp
 import genlayer_py
 from genlayer_py import CalldataAddress, abi
 
-
 ADDRESS = "0x" + "11" * 20
 
 

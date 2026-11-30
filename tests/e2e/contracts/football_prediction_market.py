@@ -76,7 +76,9 @@ nothing else. Don't include any other words or characters,
 your output must be only JSON without any formatting prefix or suffix.
 This result should be perfectly parsable by a JSON parser without errors.
             """
-            result = gl.nondet.exec_prompt(task).replace("```json", "").replace("```", "")
+            result = (
+                gl.nondet.exec_prompt(task).replace("```json", "").replace("```", "")
+            )
             print(result)
             return json.dumps(json.loads(result), sort_keys=True)
 

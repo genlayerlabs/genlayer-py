@@ -373,6 +373,7 @@ def test_appeal_transaction_auto_resolves_latest_quote(monkeypatch):
             }
         ),
     )
+
     def fake_send_consensus_call(**kwargs):
         captured.update(kwargs)
         return "0xevmtx"

@@ -12,6 +12,5 @@ def test_raw_inside_a_container():
 
 def test_raw_of_a_bytes_encoding_is_not_a_double_wrap():
     assert (
-        calldata.decode(calldata.encode(calldata.Raw(calldata.encode(b"ab"))))
-        == b"ab"
+        calldata.decode(calldata.encode(calldata.Raw(calldata.encode(b"ab")))) == b"ab"
     )

@@ -21,4 +21,4 @@ jobs:
       - name: Validate branch policy
         env:
           GITHUB_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-        run: ./.github/scripts/validate-branch-policy.sh
+        run: ./support/scripts/validate-branch-policy.sh

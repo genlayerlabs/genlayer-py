@@ -22,7 +22,9 @@ class StoreValue:
 
 # contract class
 class LogIndexer(gl.contract.Contract):
-    vector_store: genlayermodelwrappers.VecDB[np.float32, typing.Literal[384], StoreValue]
+    vector_store: genlayermodelwrappers.VecDB[
+        np.float32, typing.Literal[384], StoreValue
+    ]
 
     def __init__(self):
         pass

@@ -7,7 +7,6 @@ from dataclasses import dataclass
 import re
 import sys
 
-
 _VERSION_PATTERN = re.compile(
     r"^v?(?P<major>0|[1-9][0-9]*)\."
     r"(?P<minor>0|[1-9][0-9]*)\."
@@ -16,8 +15,7 @@ _VERSION_PATTERN = re.compile(
     re.IGNORECASE,
 )
 _BRANCH_PATTERN = re.compile(
-    r"^v(?P<major>0|[1-9][0-9]*)\."
-    r"(?P<minor>0|[1-9][0-9]*)(?P<dev>-dev)?$"
+    r"^v(?P<major>0|[1-9][0-9]*)\.(?P<minor>0|[1-9][0-9]*)(?P<dev>-dev)?$"
 )
 
 
@@ -74,9 +72,7 @@ def parse_release_version(value: str) -> ReleaseVersion:
 def validate_branch_version(branch: str, value: str) -> ReleaseVersion:
     branch_match = _BRANCH_PATTERN.fullmatch(branch)
     if branch_match is None:
-        raise ValueError(
-            f"{branch!r} is not a release branch; use vX.Y or vX.Y-dev"
-        )
+        raise ValueError(f"{branch!r} is not a release branch; use vX.Y or vX.Y-dev")
 
     version = parse_release_version(value)
     branch_line = (int(branch_match.group("major")), int(branch_match.group("minor")))
@@ -94,7 +90,9 @@ def validate_branch_version(branch: str, value: str) -> ReleaseVersion:
     return version
 
 
-_RED_CONCLUSIONS = frozenset({"failure", "timed_out", "startup_failure", "action_required"})
+_RED_CONCLUSIONS = frozenset(
+    {"failure", "timed_out", "startup_failure", "action_required"}
+)
 
 
 def assert_newer(value: str, existing: list[str]) -> ReleaseVersion:

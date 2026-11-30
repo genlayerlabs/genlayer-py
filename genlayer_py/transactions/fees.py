@@ -8,7 +8,6 @@ from eth_typing import HexStr
 from eth_utils.crypto import keccak
 from web3 import Web3
 
-
 BigNumberish = Union[int, str]
 
 
@@ -172,23 +171,23 @@ CALL_KEY_UNNAMED = HexStr("0x" + ("0" * 64))
 DEPLOY_CALL_KEY = CALL_KEY_UNNAMED
 CALL_KEY_DEPLOY = DEPLOY_CALL_KEY
 
-FEES_DISTRIBUTION_ABI_TYPE = (
-    "(uint256,uint256,uint256,uint256,uint256,uint256,uint256[],uint256,uint256,uint256)"
-)
+FEES_DISTRIBUTION_ABI_TYPE = "(uint256,uint256,uint256,uint256,uint256,uint256,uint256[],uint256,uint256,uint256)"
 MESSAGE_FEE_ALLOCATION_ABI_TYPE = "(uint8,bool,uint256,address,bytes32,uint256,bytes)"
 ADD_TRANSACTION_PARAMS_ABI_TYPE = (
     f"(address,address,uint256,uint256,uint256,uint256,uint256,"
     f"{FEES_DISTRIBUTION_ABI_TYPE},bytes,{MESSAGE_FEE_ALLOCATION_ABI_TYPE}[])"
 )
 ADD_TRANSACTION_WITH_FEES_ARGUMENT_TYPES = (ADD_TRANSACTION_PARAMS_ABI_TYPE,)
-ADD_TRANSACTION_WITH_FEES_SIGNATURE = f"addTransaction({ADD_TRANSACTION_PARAMS_ABI_TYPE})"
+ADD_TRANSACTION_WITH_FEES_SIGNATURE = (
+    f"addTransaction({ADD_TRANSACTION_PARAMS_ABI_TYPE})"
+)
 DEPLOY_SALTED_WITH_FEES_SIGNATURE = f"deploySalted({ADD_TRANSACTION_PARAMS_ABI_TYPE})"
-ADD_TRANSACTION_WITH_FEES_SELECTOR = keccak(
-    text=ADD_TRANSACTION_WITH_FEES_SIGNATURE
-)[:4].hex()
-DEPLOY_SALTED_WITH_FEES_SELECTOR = keccak(
-    text=DEPLOY_SALTED_WITH_FEES_SIGNATURE
-)[:4].hex()
+ADD_TRANSACTION_WITH_FEES_SELECTOR = keccak(text=ADD_TRANSACTION_WITH_FEES_SIGNATURE)[
+    :4
+].hex()
+DEPLOY_SALTED_WITH_FEES_SELECTOR = keccak(text=DEPLOY_SALTED_WITH_FEES_SIGNATURE)[
+    :4
+].hex()
 
 
 DEFAULT_FEES_DISTRIBUTION: FeesDistribution = {
@@ -575,7 +574,9 @@ def normalize_message_fee_allocations(
         if not recipient:
             raise ValueError(f"fees.messageAllocations[{index}].recipient is required.")
         message_type = _normalize_message_type(
-            _get(allocation, "messageType", "message_type", default=MessageType.External)
+            _get(
+                allocation, "messageType", "message_type", default=MessageType.External
+            )
         )
         normalized.append(
             {
@@ -656,9 +657,7 @@ def normalize_transaction_fees(
     )
     raw_fee_value = _get(fees, "feeValue", "fee_value")
     fee_value = (
-        None
-        if raw_fee_value is None
-        else to_uint(raw_fee_value, "fees.feeValue")
+        None if raw_fee_value is None else to_uint(raw_fee_value, "fees.feeValue")
     )
 
     return {
@@ -792,12 +791,8 @@ def extract_studio_fee_policy(config: Any) -> FeePolicyQuote:
 
 
 def _default_execution_budget_per_round(policy: FeePolicyQuote) -> int:
-    if (
-        not policy["enabled"]
-        or (
-            policy["storageUnitPrice"] == 0
-            and policy["receiptGasPrice"] == 0
-        )
+    if not policy["enabled"] or (
+        policy["storageUnitPrice"] == 0 and policy["receiptGasPrice"] == 0
     ):
         return 0
 
@@ -813,34 +808,30 @@ def fee_accounting_from_simulation(simulation: Any) -> Optional[dict]:
     if not simulation_record:
         return None
 
-    direct = _dict_or_none(
-        _get(simulation_record, "feeAccounting", "fee_accounting")
-    )
+    direct = _dict_or_none(_get(simulation_record, "feeAccounting", "fee_accounting"))
     if direct:
         return direct
 
     receipt = _dict_or_none(simulation_record.get("receipt")) or simulation_record
-    genvm_result = _dict_or_none(
-        _get(receipt, "genvm_result", "genvmResult")
-    )
+    genvm_result = _dict_or_none(_get(receipt, "genvm_result", "genvmResult"))
     if not genvm_result:
         return None
 
-    return _dict_or_none(
-        _get(genvm_result, "fee_accounting", "feeAccounting")
-    )
+    return _dict_or_none(_get(genvm_result, "fee_accounting", "feeAccounting"))
 
 
-def fee_report_from_simulation(simulation: Any, accounting: Optional[dict]) -> Optional[dict]:
+def fee_report_from_simulation(
+    simulation: Any, accounting: Optional[dict]
+) -> Optional[dict]:
     simulation_record = _dict_or_none(simulation)
     direct = _dict_or_none(
-        _get(simulation_record, "feeReport", "fee_report") if simulation_record else None
+        _get(simulation_record, "feeReport", "fee_report")
+        if simulation_record
+        else None
     )
     if direct:
         return direct
-    return _dict_or_none(
-        _get(accounting, "execution_fee_report", "executionFeeReport")
-    )
+    return _dict_or_none(_get(accounting, "execution_fee_report", "executionFeeReport"))
 
 
 def message_allocations_from_accounting(
@@ -1005,7 +996,9 @@ def observed_simulation_fee_usage(
         "simulation.feeAccounting.external_message_fee_reserved",
     )
     external_message_reimbursed = _int_from_unknown(
-        _get(accounting, "external_message_fee_reimbursed", "externalMessageReimbursed"),
+        _get(
+            accounting, "external_message_fee_reimbursed", "externalMessageReimbursed"
+        ),
         "simulation.feeAccounting.external_message_fee_reimbursed",
     )
     external_message_remainder = _int_from_unknown(
@@ -1013,9 +1006,9 @@ def observed_simulation_fee_usage(
         "simulation.feeAccounting.external_message_fee_remainder",
     )
 
-    message_reveal = _dict_or_none(
-        _get(report, "messageReveal", "message_reveal")
-    ) or {}
+    message_reveal = (
+        _dict_or_none(_get(report, "messageReveal", "message_reveal")) or {}
+    )
     messages = message_reveal.get("messages") or []
     internal_declared_budget = 0
     if isinstance(messages, list):
@@ -1202,14 +1195,11 @@ def build_estimated_fees_distribution(
             or allocation["parentIndex"] == MESSAGE_ALLOCATION_ROOT_PARENT_INDEX
         )
     emits_messages = (
-        (
-            normalized_message_allocations is not None
-            and len(normalized_message_allocations) > 0
-        )
-        or (
-            total_message_fees is not None
-            and to_uint(total_message_fees, "totalMessageFees") > 0
-        )
+        normalized_message_allocations is not None
+        and len(normalized_message_allocations) > 0
+    ) or (
+        total_message_fees is not None
+        and to_uint(total_message_fees, "totalMessageFees") > 0
     )
     execution_budget_default = (
         base_execution_budget_default
@@ -1235,17 +1225,15 @@ def build_estimated_fees_distribution(
                 options,
                 "leaderTimeunitsAllocation",
                 "leader_time_units_allocation",
-                default=DEFAULT_LEADER_TIMEUNITS_ALLOCATION
-                if policy["enabled"]
-                else 0,
+                default=DEFAULT_LEADER_TIMEUNITS_ALLOCATION if policy["enabled"] else 0,
             ),
             "validatorTimeunitsAllocation": _get(
                 options,
                 "validatorTimeunitsAllocation",
                 "validator_time_units_allocation",
-                default=DEFAULT_VALIDATOR_TIMEUNITS_ALLOCATION
-                if policy["enabled"]
-                else 0,
+                default=(
+                    DEFAULT_VALIDATOR_TIMEUNITS_ALLOCATION if policy["enabled"] else 0
+                ),
             ),
             "appealRounds": appeal_rounds,
             "executionBudgetPerRound": _get(
@@ -1391,15 +1379,13 @@ def calculate_local_round_fees(
     if overlay_bps < 0 or overlay_bps >= 10_000:
         raise ValueError("InvalidTimeUnitOverlayBps")
     overlay = (
-        taxable_work * overlay_bps // (10_000 - overlay_bps)
-        if overlay_bps > 0
-        else 0
+        taxable_work * overlay_bps // (10_000 - overlay_bps) if overlay_bps > 0 else 0
     )
 
-    leader_rounds = sum(
-        rotations + 1
-        for rotations in distribution["rotations"]
-    ) + distribution["appealRounds"]
+    leader_rounds = (
+        sum(rotations + 1 for rotations in distribution["rotations"])
+        + distribution["appealRounds"]
+    )
     return (
         taxable_work
         + appeal_profit_reserve
@@ -1421,9 +1407,7 @@ def build_add_transaction_params_tuple(
     transaction_fees: NormalizedTransactionFees,
 ) -> tuple:
     tx_calldata = (
-        tx_data
-        if isinstance(tx_data, bytes)
-        else Web3.to_bytes(hexstr=tx_data)
+        tx_data if isinstance(tx_data, bytes) else Web3.to_bytes(hexstr=tx_data)
     )
     return (
         sender_address,

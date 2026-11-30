@@ -13,7 +13,7 @@ import genlayer_py
 from genlayer_py.contracts.codegen import generate_contract_types
 
 package = Path(genlayer_py.__file__).parent.resolve()
-repository = Path(__file__).resolve().parents[1]
+repository = Path(__file__).resolve().parents[2]
 assert not package.is_relative_to(repository), "Install the wheel, not the source tree"
 assert (package / "py.typed").is_file(), "Wheel is missing the PEP 561 marker"
 

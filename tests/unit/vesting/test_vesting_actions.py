@@ -15,7 +15,6 @@ from web3 import Web3
 import genlayer_py.vesting.actions as vesting_actions
 from genlayer_py.vesting.abi import VESTING_ABI
 
-
 VESTING_ADDR = "0x1111111111111111111111111111111111111111"
 FACTORY_ADDR = "0x2222222222222222222222222222222222222222"
 SENDER_ADDR = "0x3333333333333333333333333333333333333333"
@@ -26,27 +25,23 @@ REVOKER_ADDR = "0x7777777777777777777777777777777777777777"
 WALLET_ADDR = "0x8888888888888888888888888888888888888888"
 NEW_OPERATOR_ADDR = "0x9999999999999999999999999999999999999999"
 
-SEL_VESTING_DELEGATOR_JOIN = keccak(
-    text="vestingDelegatorJoin(address,uint256)"
-)[:4].hex()
-SEL_VESTING_DELEGATOR_EXIT = keccak(
-    text="vestingDelegatorExit(address,uint256)"
-)[:4].hex()
-SEL_VESTING_DELEGATOR_CLAIM = keccak(text="vestingDelegatorClaim(address)")[
+SEL_VESTING_DELEGATOR_JOIN = keccak(text="vestingDelegatorJoin(address,uint256)")[
     :4
 ].hex()
-SEL_VESTING_VALIDATOR_JOIN = keccak(
-    text="vestingValidatorJoin(address,uint256)"
-)[:4].hex()
-SEL_VESTING_VALIDATOR_DEPOSIT = keccak(
-    text="vestingValidatorDeposit(address,uint256)"
-)[:4].hex()
-SEL_VESTING_VALIDATOR_EXIT = keccak(
-    text="vestingValidatorExit(address,uint256)"
-)[:4].hex()
-SEL_VESTING_VALIDATOR_CLAIM = keccak(text="vestingValidatorClaim(address)")[
+SEL_VESTING_DELEGATOR_EXIT = keccak(text="vestingDelegatorExit(address,uint256)")[
     :4
 ].hex()
+SEL_VESTING_DELEGATOR_CLAIM = keccak(text="vestingDelegatorClaim(address)")[:4].hex()
+SEL_VESTING_VALIDATOR_JOIN = keccak(text="vestingValidatorJoin(address,uint256)")[
+    :4
+].hex()
+SEL_VESTING_VALIDATOR_DEPOSIT = keccak(text="vestingValidatorDeposit(address,uint256)")[
+    :4
+].hex()
+SEL_VESTING_VALIDATOR_EXIT = keccak(text="vestingValidatorExit(address,uint256)")[
+    :4
+].hex()
+SEL_VESTING_VALIDATOR_CLAIM = keccak(text="vestingValidatorClaim(address)")[:4].hex()
 SEL_VESTING_VALIDATOR_INITIATE_OPERATOR_TRANSFER = keccak(
     text="vestingValidatorInitiateOperatorTransfer(address,address)"
 )[:4].hex()

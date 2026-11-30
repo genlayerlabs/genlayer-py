@@ -8,21 +8,25 @@ name: Publish Package to PyPI
 # fires on the tag push, runs tests, checks that the tag matches
 # pyproject.toml and is the head of its owning branch, builds, and
 # publishes to PyPI. It never bumps or tags by itself.
+#
+# Only the upload job enters the Publish environment, which holds
+# PYPI_API_TOKEN and waits for a reviewer's approval. It runs no
+# repository code: it uploads the artifact built by the job before it.
 on:
   push:
     tags:
       - "v*.*.*"
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   run-tests:
     name: Run Tests
     uses: ./.github/workflows/tests.yml
 
-  publish-to-pypi:
-    name: Publish Package to PyPI
+  build:
+    name: Build Distribution
     needs: run-tests
     runs-on: ubuntu-latest
 
@@ -59,14 +63,54 @@ jobs:
       - name: Build distribution
         run: uv build
 
+      - name: Upload distribution
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+
+  publish-to-pypi:
+    name: Publish Package to PyPI
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: Publish
+      url: https://pypi.org/project/genlayer-py/
+
+    steps:
+      - name: Download distribution
+        uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          # A cache restored from other workflows has no place next to the token
+          enable-cache: false
+
       - name: Publish to PyPI
         run: |
-          if [ -z "${{ secrets.PYPI_API_TOKEN }}" ]; then
-            echo "Missing PyPI API token"; exit 1;
+          if [ -z "${UV_PUBLISH_TOKEN}" ]; then
+            echo "PYPI_API_TOKEN is not set in the Publish environment" >&2
+            exit 1
           fi
           uv publish dist/*
         env:
           UV_PUBLISH_TOKEN: ${{ secrets.PYPI_API_TOKEN }}
+
+  github-release:
+    name: Create GitHub Release
+    needs: publish-to-pypi
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout tag
+        uses: actions/checkout@v4
 
       - name: Create GitHub Release
         env:

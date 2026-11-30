@@ -25,7 +25,7 @@ class SimValidatorConfig(TypedDict):
     plugin_config: dict[str, Any]
 
 
-class SimConfig(TypedDict):
+class SimConfig(TypedDict, total=False):
     validators: list[SimValidatorConfig]
     genvm_datetime: str  # ISO format datetime string
 

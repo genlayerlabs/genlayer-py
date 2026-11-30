@@ -87,7 +87,7 @@ def encode_tx_data_call(
 
 
 def encode_tx_data_deploy(
-    code: HexStr,
+    code: str | bytes,
     leader_only: bool,
     args: list[CalldataEncodable] | None = None,
     kwargs: dict[str, CalldataEncodable] | None = None,

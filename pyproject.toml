@@ -33,6 +33,27 @@ exclude = ["tests*", "support*", "build*", "dist*"]
 [dependency-groups]
 dev = [
     "pre-commit==4.7.0",
+    "pyright[nodejs]==1.1.414",
     "pytest==8.3.3",
     "python-dotenv==1.1.0",
 ]
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "B", "UP", "C4", "PIE", "RET", "SIM", "RUF"]
+# Black owns line length
+ignore = [
+    "E501",
+    # StrEnum changes str() and format() of public enums
+    "UP042",
+]
+
+[tool.ruff.lint.per-file-ignores]
+# GenVM contracts use the `from genlayer import *` prelude
+"tests/e2e/contracts/**" = ["F403", "F405"]
+
+[tool.pyright]
+include = ["genlayer_py", "tests", "support", "conftest.py"]
+# GenVM contracts import the `genlayer` runtime, which is not installable here
+exclude = ["tests/e2e/contracts"]
+venvPath = "."
+venv = ".venv"

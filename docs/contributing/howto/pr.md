@@ -25,6 +25,29 @@
 branches listed in its `release-trains.yaml` are enrolled; a PR into another branch gets *Request needs attention*.
 Comment a plain `/run-e2e`; `/run-e2e all` is not needed and costs the shared runner budget
 
+### Changes in Other Repositories
+
+A PR that needs an unmerged change in another GenLayer repository names it in its body, 1 line per PR, and E2E tests
+them together:
+
+```text
+Depends-On: genlayerlabs/genlayer-testing-suite#123
+```
+
+### When E2E Fails
+
+The App's comment links the run, whose plan lists the version of every component. Components this PR does not change
+come from the release-train matrix in genlayer-e2e, which moves on its own: a run can turn red with no change here
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| *Request needs attention* | The base branch is not enrolled | Enroll it, see [new-line.md](releasing/new-line.md#2-enroll-in-e2e) |
+| A dependent does not install: `genlayer-py>=X.Y.Z` is not satisfied | The matrix moved to a dependent that needs a newer SDK than the branch reports | Raise the reported version, see [new-line.md](releasing/new-line.md#1-branches) |
+| A test fails | A break here, or a component changed its contract | Fix it here, or in that component with `Depends-On` |
+| Provisioning, image pull or runner errors | E2E infrastructure | Report it in genlayer-e2e; comment `/run-e2e` again once it is fixed there |
+
+Each new `/run-e2e` cancels the run in progress on the PR
+
 ## Description
 
 1. Title is a conventional commit, see [committing.md](committing.md)

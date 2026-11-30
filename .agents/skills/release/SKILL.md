@@ -14,7 +14,7 @@ together with the header comment of `support/scripts/release.sh`: the script is 
 1. The exact version. If none is given, ask whether it is an RC or a final, and propose the one `--dry-run` computes
 2. A minor or major bump on 0.x opens a new line: confirm that before anything else
 3. Before step 1 of a final, confirm the merge hold on `vX.Y-dev` is announced
-4. Before `--promote`: it pushes the stable branch and the tag, and publishing starts unattended
+4. Before `--promote`: it pushes the stable branch and the tag, which starts `publish.yml`
 
 ## Do
 
@@ -26,5 +26,6 @@ together with the header comment of `support/scripts/release.sh`: the script is 
 
 - Publishing to PyPI by any path other than a tag pushed by the script
 - Merging the promotion PR, or anything other than the `--promote` fast-forward onto a stable branch
-- Tagging by hand, or editing the version by hand
+- Tagging by hand, or editing the version by hand outside the new-line step that allows it
 - Retrying a failed `publish.yml` blindly: report its error and stop
+- Approving the `Publish` deployment: tell the human which run waits for it

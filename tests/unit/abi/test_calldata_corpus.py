@@ -18,16 +18,16 @@ CORPUS = [
 
 def test_calldata_corpus_encode():
     for value, expected in CORPUS:
-        assert calldata.encode(value).hex() == expected, (
-            f"encoding mismatch for {value!r}"
-        )
+        assert (
+            calldata.encode(value).hex() == expected
+        ), f"encoding mismatch for {value!r}"
 
 
 def test_calldata_corpus_decode_roundtrip():
     for value, expected in CORPUS:
-        assert calldata.decode(bytes.fromhex(expected)) == value, (
-            f"roundtrip mismatch for {value!r}"
-        )
+        assert (
+            calldata.decode(bytes.fromhex(expected)) == value
+        ), f"roundtrip mismatch for {value!r}"
 
 
 def test_memoryview_roundtrip_as_bytes():

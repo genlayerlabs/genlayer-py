@@ -1,15 +1,16 @@
-from genlayer_py.types import (
-    GenLayerChain,
-    NativeCurrency,
-    ContractInfo,
-    SimpleContractInfo,
-)
 from genlayer_py.consensus.abi import (
     APPEALS_ABI,
-    CONSENSUS_MAIN_ABI,
     CONSENSUS_DATA_ABI,
+    CONSENSUS_MAIN_ABI,
 )
 from genlayer_py.staking.abi import STAKING_ABI
+from genlayer_py.types import (
+    ContractInfo,
+    GenLayerChain,
+    NativeCurrency,
+    SimpleContractInfo,
+)
+
 from .testnet_bradbury import testnet_bradbury
 
 # Clarke is a separate deployment on the Bradbury chain, so the chain RPC and

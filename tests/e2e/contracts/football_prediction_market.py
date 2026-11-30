@@ -1,10 +1,10 @@
 # { "Depends": "py-genlayer:test" }
 
-import genlayer as gl
-from genlayer.types import *
-
 import json
 import typing
+
+import genlayer as gl
+from genlayer.types import *
 
 
 class PredictionMarket(gl.contract.Contract):

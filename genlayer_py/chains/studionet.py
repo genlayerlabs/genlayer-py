@@ -1,5 +1,5 @@
+from genlayer_py.consensus.abi import CONSENSUS_DATA_ABI, CONSENSUS_MAIN_ABI
 from genlayer_py.types import GenLayerChain, NativeCurrency
-from genlayer_py.consensus.abi import CONSENSUS_MAIN_ABI, CONSENSUS_DATA_ABI
 
 SIMULATOR_JSON_RPC_URL = "https://studio.genlayer.com/api"
 EXPLORER_URL = "https://genlayer-explorer.vercel.app"

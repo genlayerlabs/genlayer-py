@@ -8,8 +8,8 @@ helpers use mocked contract calls instead of a live node.
 from types import SimpleNamespace
 from unittest.mock import Mock
 
-from eth_utils import keccak
 import pytest
+from eth_utils import keccak
 from web3 import Web3
 
 import genlayer_py.vesting.actions as vesting_actions

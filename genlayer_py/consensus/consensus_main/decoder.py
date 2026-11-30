@@ -1,12 +1,13 @@
-from genlayer_py.logging import logger
 import rlp
-from web3 import Web3
 from eth_abi import decode as abi_decode
+from web3 import Web3
+
 from genlayer_py.abi import calldata
 from genlayer_py.consensus.consensus_main.legacy_abi import (
     LEGACY_ADD_TRANSACTION_ARGUMENT_TYPES,
     LEGACY_ADD_TRANSACTION_SELECTOR,
 )
+from genlayer_py.logging import logger
 from genlayer_py.transactions.fees import (
     ADD_TRANSACTION_WITH_FEES_ARGUMENT_TYPES,
     ADD_TRANSACTION_WITH_FEES_SELECTOR,

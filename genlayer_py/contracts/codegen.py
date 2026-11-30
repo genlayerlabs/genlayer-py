@@ -105,7 +105,7 @@ def generate_contract_types(
         except ValueError as error:
             if strict:
                 raise
-            methods.append(f"    # Skipped method {ascii(name)}: {ascii(str(error))}\n")
+            methods.append(f"    # Skipped method {name!a}: {str(error)!a}\n")
             continue
         if len(set(names + kwnames)) != len(names + kwnames):
             raise ValueError(f"Duplicate parameters in {name!r}")

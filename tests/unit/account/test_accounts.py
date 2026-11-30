@@ -1,9 +1,10 @@
-from eth_account import Account
-from eth_account.signers.local import LocalAccount
 from types import SimpleNamespace
 from unittest.mock import Mock
 
-from genlayer_py.accounts.account import generate_private_key, create_account
+from eth_account import Account
+from eth_account.signers.local import LocalAccount
+
+from genlayer_py.accounts.account import create_account, generate_private_key
 from genlayer_py.accounts.actions import get_current_nonce
 
 

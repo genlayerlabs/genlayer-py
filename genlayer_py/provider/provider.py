@@ -1,10 +1,11 @@
+import time
+from typing import Any
+
+import requests
 from web3.providers import BaseProvider
 from web3.types import RPCEndpoint, RPCResponse
-from typing import Any, Union, List
-from requests import HTTPError
-import requests
+
 from genlayer_py.exceptions import GenLayerError
-import time
 
 
 class GenLayerProvider(BaseProvider):
@@ -18,8 +19,8 @@ class GenLayerProvider(BaseProvider):
 
     def make_request(
         self,
-        method: Union[RPCEndpoint, str],
-        params: List[Any],
+        method: RPCEndpoint | str,
+        params: list[Any],
     ) -> RPCResponse:
         payload = {
             "jsonrpc": "2.0",
@@ -37,7 +38,7 @@ class GenLayerProvider(BaseProvider):
                 },
             )
         except requests.exceptions.RequestException as err:
-            raise GenLayerError(f"Request to {self.url} failed: {str(err)}") from err
+            raise GenLayerError(f"Request to {self.url} failed: {err!s}") from err
         try:
             resp = response.json()
         except ValueError as err:

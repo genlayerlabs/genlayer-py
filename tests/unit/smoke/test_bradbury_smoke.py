@@ -6,12 +6,11 @@ import pytest
 from web3 import Web3
 
 from genlayer_py.chains.testnet_bradbury import (
-    testnet_bradbury,
-    TESTNET_JSON_RPC_URL,
-    CONSENSUS_MAIN_CONTRACT,
     CONSENSUS_DATA_CONTRACT,
+    CONSENSUS_MAIN_CONTRACT,
+    TESTNET_JSON_RPC_URL,
+    testnet_bradbury,
 )
-from genlayer_py.types.transactions import GenLayerRawTransaction
 from genlayer_py.client import create_client
 
 

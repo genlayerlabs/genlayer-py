@@ -1,5 +1,5 @@
-import json
 import importlib.resources
+import json
 
 
 def _load_abi(name: str):
@@ -7,7 +7,7 @@ def _load_abi(name: str):
         importlib.resources.as_file(
             importlib.resources.files("genlayer_py.consensus.abi").joinpath(name)
         ) as path,
-        open(path, "r", encoding="utf-8") as file,
+        open(path, encoding="utf-8") as file,
     ):
         return json.load(file)
 
@@ -30,16 +30,16 @@ TRANSACTION_MANAGER_READ_ABI = _load_abi("transaction_manager_read_abi.json")
 ROUNDS_STORAGE_READ_ABI = _load_abi("rounds_storage_read_abi.json")
 
 __all__ = [
-    "CONSENSUS_DATA_ABI",
-    "CONSENSUS_MAIN_ABI",
-    "CONSENSUS_DATA_ABI_V06",
-    "CONSENSUS_MAIN_ABI_V06",
-    "APPEALS_ABI",
-    "CONSENSUS_DATA_LIFECYCLE_ABI",
-    "CONSENSUS_DATA_TRAIN_READS_ABI",
-    "CONSENSUS_DATA_TRAIN_ABI",
-    "CONSENSUS_DATA_BIG_ROUNDS_ABI",
     "ADDRESS_MANAGER_ABI",
-    "TRANSACTION_MANAGER_READ_ABI",
+    "APPEALS_ABI",
+    "CONSENSUS_DATA_ABI",
+    "CONSENSUS_DATA_ABI_V06",
+    "CONSENSUS_DATA_BIG_ROUNDS_ABI",
+    "CONSENSUS_DATA_LIFECYCLE_ABI",
+    "CONSENSUS_DATA_TRAIN_ABI",
+    "CONSENSUS_DATA_TRAIN_READS_ABI",
+    "CONSENSUS_MAIN_ABI",
+    "CONSENSUS_MAIN_ABI_V06",
     "ROUNDS_STORAGE_READ_ABI",
+    "TRANSACTION_MANAGER_READ_ABI",
 ]

@@ -18,7 +18,6 @@ implementations together.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Tuple
 
 from eth_abi.abi import encode as abi_encode
 from eth_account import Account
@@ -31,7 +30,7 @@ OPERATOR_REGISTRATION_DOMAIN = keccak(
     text="GenLayer/operatorPubKey/proof-of-possession/v1"
 )
 
-OperatorPublicKey = Tuple[int, int]
+OperatorPublicKey = tuple[int, int]
 
 
 @dataclass(frozen=True)

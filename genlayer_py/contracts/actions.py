@@ -1,36 +1,33 @@
 from __future__ import annotations
+
 import time
-from eth_account.signers.local import LocalAccount
+from typing import TYPE_CHECKING, Any, AnyStr
+
 import eth_utils
 from eth_abi import encode as abi_encode
-from typing import TYPE_CHECKING, Optional, Union, List, Dict, AnyStr, Any
+from eth_account.signers.local import LocalAccount
 from eth_typing import Address, ChecksumAddress, HexStr
-from genlayer_py.types import (
-    CalldataEncodable,
-    ContractSchema,
-    TransactionHashVariant,
-    SimConfig,
-)
-from genlayer_py.exceptions import GenLayerError
+from web3.constants import ADDRESS_ZERO
+from web3.logs import DISCARD
+
 from genlayer_py.abi import calldata
 from genlayer_py.abi.transactions import serialize
 from genlayer_py.chains.utils import is_studio_chain
-from web3.constants import ADDRESS_ZERO
-from web3.logs import DISCARD
 from genlayer_py.contracts.utils import make_calldata_object
+from genlayer_py.exceptions import GenLayerError
 from genlayer_py.transactions.fees import (
-    FeeEstimateOptions,
-    FeePolicyQuote,
-    FeesDistributionInput,
-    FeesDistribution,
-    FEES_DISTRIBUTION_ABI_TYPE,
     DEFAULT_BOOTLOADER_OVERHEAD,
     DEFAULT_CALLDATA_GAS_PER_BYTE,
     DEFAULT_FIXED_PROPOSE_RECEIPT_GAS,
     DEFAULT_GAS_PER_CHANGED_SLOT,
     DEFAULT_INTRINSIC_GAS,
     DEFAULT_RECEIPT_SLOTS_CHANGED,
+    FEES_DISTRIBUTION_ABI_TYPE,
     MIN_RECEIPT_BYTES,
+    FeeEstimateOptions,
+    FeePolicyQuote,
+    FeesDistribution,
+    FeesDistributionInput,
     NormalizedTransactionFees,
     SimulationFeeEstimateOptions,
     TransactionFeeEstimate,
@@ -48,6 +45,12 @@ from genlayer_py.transactions.fees import (
     to_uint,
     transaction_fee_estimate_from_studio_estimate,
 )
+from genlayer_py.types import (
+    CalldataEncodable,
+    ContractSchema,
+    SimConfig,
+    TransactionHashVariant,
+)
 
 if TYPE_CHECKING:
     from genlayer_py.client import GenLayerClient
@@ -55,7 +58,7 @@ if TYPE_CHECKING:
 
 def get_contract_schema(
     self: GenLayerClient,
-    address: Union[Address, ChecksumAddress],
+    address: Address | ChecksumAddress,
 ) -> ContractSchema:
     if not is_studio_chain(self.chain):
         raise GenLayerError("Contract schema is not supported on this network")
@@ -87,14 +90,14 @@ def get_contract_schema_for_code(
 
 def read_contract(
     self: GenLayerClient,
-    address: Union[Address, ChecksumAddress],
+    address: Address | ChecksumAddress,
     function_name: str,
-    args: Optional[List[CalldataEncodable]] = None,
-    kwargs: Optional[Dict[str, CalldataEncodable]] = None,
-    account: Optional[LocalAccount] = None,
+    args: list[CalldataEncodable] | None = None,
+    kwargs: dict[str, CalldataEncodable] | None = None,
+    account: LocalAccount | None = None,
     raw_return: bool = False,
     transaction_hash_variant: TransactionHashVariant = TransactionHashVariant.LATEST_NONFINAL,
-    sim_config: Optional[SimConfig] = None,
+    sim_config: SimConfig | None = None,
 ) -> CalldataEncodable:
     if account is None and self.local_account is None:
         raise GenLayerError("No account provided and no account is connected")
@@ -129,17 +132,17 @@ def read_contract(
 
 def write_contract(
     self: GenLayerClient,
-    address: Union[Address, ChecksumAddress],
+    address: Address | ChecksumAddress,
     function_name: str,
-    account: Optional[LocalAccount] = None,
-    consensus_max_rotations: Optional[int] = None,
+    account: LocalAccount | None = None,
+    consensus_max_rotations: int | None = None,
     value: int = 0,
     leader_only: bool = False,
-    args: Optional[List[CalldataEncodable]] = None,
-    kwargs: Optional[Dict[str, CalldataEncodable]] = None,
-    sim_config: Optional[SimConfig] = None,
-    valid_until: Optional[int] = None,
-    fees: Optional[TransactionFeeOptions] = None,
+    args: list[CalldataEncodable] | None = None,
+    kwargs: dict[str, CalldataEncodable] | None = None,
+    sim_config: SimConfig | None = None,
+    valid_until: int | None = None,
+    fees: TransactionFeeOptions | None = None,
 ):
     if consensus_max_rotations is None:
         consensus_max_rotations = self.chain.default_consensus_max_rotations
@@ -178,15 +181,15 @@ def write_contract(
 
 def deploy_contract(
     self: GenLayerClient,
-    code: Union[str, bytes],
-    account: Optional[LocalAccount] = None,
-    args: Optional[List[CalldataEncodable]] = None,
-    kwargs: Optional[Dict[str, CalldataEncodable]] = None,
-    consensus_max_rotations: Optional[int] = None,
+    code: str | bytes,
+    account: LocalAccount | None = None,
+    args: list[CalldataEncodable] | None = None,
+    kwargs: dict[str, CalldataEncodable] | None = None,
+    consensus_max_rotations: int | None = None,
     leader_only: bool = False,
-    sim_config: Optional[SimConfig] = None,
-    valid_until: Optional[int] = None,
-    fees: Optional[TransactionFeeOptions] = None,
+    sim_config: SimConfig | None = None,
+    valid_until: int | None = None,
+    fees: TransactionFeeOptions | None = None,
 ):
     if consensus_max_rotations is None:
         consensus_max_rotations = self.chain.default_consensus_max_rotations
@@ -226,9 +229,9 @@ def deploy_contract(
 def appeal_transaction(
     self: GenLayerClient,
     transaction_id: HexStr,
-    account: Optional[LocalAccount] = None,
-    value: Optional[int] = None,
-    expected_decision_id: Optional[int] = None,
+    account: LocalAccount | None = None,
+    value: int | None = None,
+    expected_decision_id: int | None = None,
 ) -> HexStr:
     """Appeals a consensus transaction. Returns the original transaction_id.
 
@@ -279,7 +282,7 @@ def top_up_fees(
     transaction_id: HexStr,
     distribution: FeesDistributionInput,
     value: int,
-    account: Optional[LocalAccount] = None,
+    account: LocalAccount | None = None,
 ) -> HexStr:
     """Deposits additional fee budget for an existing consensus transaction.
 
@@ -305,9 +308,9 @@ def top_up_and_submit_appeal(
     self: GenLayerClient,
     transaction_id: HexStr,
     distribution: FeesDistributionInput,
-    account: Optional[LocalAccount] = None,
-    value: Optional[int] = None,
-    expected_decision_id: Optional[int] = None,
+    account: LocalAccount | None = None,
+    value: int | None = None,
+    expected_decision_id: int | None = None,
 ) -> HexStr:
     """Deposits appeal fee budget and submits an appeal in one consensus call.
 
@@ -393,7 +396,7 @@ def get_last_round_data(
 def can_appeal(
     self: GenLayerClient,
     transaction_id: HexStr,
-    expected_decision_id: Optional[int] = None,
+    expected_decision_id: int | None = None,
 ) -> bool:
     """Checks whether the exact active decision can be appealed on a network.
 
@@ -435,7 +438,7 @@ def can_appeal(
 def get_appeal_quote(
     self: GenLayerClient,
     transaction_id: HexStr,
-) -> Dict[str, int]:
+) -> dict[str, int]:
     """Returns the exact latest-decision appeal charge and race guard.
 
     ``total`` is the value to submit: the appeal bond plus induced-work
@@ -526,7 +529,7 @@ def _appeals_contract(self: GenLayerClient):
 def _get_active_decision_id(
     self: GenLayerClient,
     transaction_id: HexStr,
-) -> Optional[int]:
+) -> int | None:
     lifecycle = (
         _consensus_data_contract(self)
         .functions.getTransactionLifecycle(_to_bytes32(self, transaction_id), 0)
@@ -540,8 +543,8 @@ def _get_active_decision_id(
 def _resolve_appeal_parameters(
     self: GenLayerClient,
     transaction_id: HexStr,
-    expected_decision_id: Optional[int],
-    value: Optional[int],
+    expected_decision_id: int | None,
+    value: int | None,
 ) -> tuple[int, int]:
     if expected_decision_id is not None and value is not None:
         return expected_decision_id, value
@@ -586,15 +589,15 @@ def _to_bytes32(self: GenLayerClient, hex_str: HexStr) -> bytes:
 
 def simulate_write_contract(
     self: GenLayerClient,
-    address: Union[Address, ChecksumAddress],
+    address: Address | ChecksumAddress,
     function_name: str,
-    account: Optional[LocalAccount] = None,
-    args: Optional[List[CalldataEncodable]] = None,
-    kwargs: Optional[Dict[str, CalldataEncodable]] = None,
+    account: LocalAccount | None = None,
+    args: list[CalldataEncodable] | None = None,
+    kwargs: dict[str, CalldataEncodable] | None = None,
     value: int = 0,
     leader_only: bool = False,
-    fees: Optional[TransactionFeeOptions] = None,
-    sim_config: Optional[SimConfig] = None,
+    fees: TransactionFeeOptions | None = None,
+    sim_config: SimConfig | None = None,
     transaction_hash_variant: TransactionHashVariant = TransactionHashVariant.LATEST_NONFINAL,
 ) -> dict:
     if not is_studio_chain(self.chain):
@@ -631,8 +634,8 @@ def simulate_write_contract(
 
 
 def _transaction_fees_to_rpc(
-    fees: Optional[TransactionFeeOptions],
-) -> Optional[dict]:
+    fees: TransactionFeeOptions | None,
+) -> dict | None:
     if fees is None:
         return None
     normalized = normalize_transaction_fees(fees)
@@ -660,7 +663,7 @@ def _json_safe_rpc_value(value):
 def _encode_submit_appeal_data(
     self: GenLayerClient,
     transaction_id: HexStr,
-    expected_decision_id: Optional[int] = None,
+    expected_decision_id: int | None = None,
 ):
     """Encode the decision-bound submitAppeal entrypoint."""
     consensus_main_contract = self.w3.eth.contract(
@@ -693,7 +696,7 @@ def _encode_fee_management_data(
     function_name: str,
     transaction_id: HexStr,
     distribution: FeesDistributionInput,
-    expected_decision_id: Optional[int] = None,
+    expected_decision_id: int | None = None,
 ):
     """Encode the chain's native fee-management entrypoint."""
     if function_name not in ("topUpFees", "topUpAndSubmitAppeal"):
@@ -780,7 +783,7 @@ FEE_MANAGER_CALCULATE_ROUND_FEES_ABI = [
 ]
 
 
-def _get_add_transaction_abi_version(abi: Optional[list]) -> str:
+def _get_add_transaction_abi_version(abi: list | None) -> str:
     if not abi:
         return "v5"
 
@@ -867,7 +870,7 @@ def get_current_fee_policy(self: GenLayerClient) -> FeePolicyQuote:
 
 def estimate_fees_distribution(
     self: GenLayerClient,
-    options: Optional[FeeEstimateOptions] = None,
+    options: FeeEstimateOptions | None = None,
 ) -> FeesDistribution:
     policy = get_current_fee_policy(self)
     return build_estimated_fees_distribution(
@@ -879,7 +882,7 @@ def estimate_fees_distribution(
 
 def estimate_transaction_fees(
     self: GenLayerClient,
-    options: Optional[FeeEstimateOptions] = None,
+    options: FeeEstimateOptions | None = None,
 ) -> TransactionFeeEstimate:
     policy = get_current_fee_policy(self)
     return _estimate_transaction_fees_with_policy(self, options, policy)
@@ -887,7 +890,7 @@ def estimate_transaction_fees(
 
 def _estimate_transaction_fees_with_policy(
     self: GenLayerClient,
-    options: Optional[FeeEstimateOptions],
+    options: FeeEstimateOptions | None,
     policy: FeePolicyQuote,
 ) -> TransactionFeeEstimate:
     distribution = build_estimated_fees_distribution(
@@ -960,15 +963,15 @@ def estimate_transaction_fees_from_simulation(
 
 def estimate_transaction_fees_for_write(
     self: GenLayerClient,
-    address: Union[Address, ChecksumAddress],
+    address: Address | ChecksumAddress,
     function_name: str,
-    account: Optional[LocalAccount] = None,
-    args: Optional[List[CalldataEncodable]] = None,
-    kwargs: Optional[Dict[str, CalldataEncodable]] = None,
+    account: LocalAccount | None = None,
+    args: list[CalldataEncodable] | None = None,
+    kwargs: dict[str, CalldataEncodable] | None = None,
     value: int = 0,
     leader_only: bool = False,
-    options: Optional[FeeEstimateOptions] = None,
-    sim_config: Optional[SimConfig] = None,
+    options: FeeEstimateOptions | None = None,
+    sim_config: SimConfig | None = None,
     transaction_hash_variant: TransactionHashVariant = TransactionHashVariant.LATEST_NONFINAL,
 ) -> TransactionFeeEstimate:
     if not is_studio_chain(self.chain):
@@ -1033,7 +1036,7 @@ def estimate_transaction_fees_for_write(
 
 def _resolve_transaction_fees(
     self: GenLayerClient,
-    fees: Optional[TransactionFeeOptions],
+    fees: TransactionFeeOptions | None,
     num_of_initial_validators: int,
 ) -> NormalizedTransactionFees:
     transaction_fees = normalize_transaction_fees(fees)
@@ -1087,9 +1090,9 @@ def _encode_add_transaction_data(
     recipient,
     consensus_max_rotations,
     data,
-    valid_until: Optional[int] = None,
+    valid_until: int | None = None,
     user_value: int = 0,
-    transaction_fees: Optional[NormalizedTransactionFees] = None,
+    transaction_fees: NormalizedTransactionFees | None = None,
 ):
     consensus_main_contract = self.w3.eth.contract(
         abi=self.chain.consensus_main_contract["abi"]
@@ -1141,11 +1144,11 @@ def _encode_add_transaction_data(
 
 def _prepare_transaction(
     self: GenLayerClient,
-    sender: Union[Address, ChecksumAddress],
-    recipient: Union[Address, ChecksumAddress],
+    sender: Address | ChecksumAddress,
+    recipient: Address | ChecksumAddress,
     data: HexStr,
     value: int = 0,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
 
     nonce = self.get_current_nonce(address=sender)
 
@@ -1218,7 +1221,7 @@ def _format_rpc_error(error: Exception) -> str:
     return text
 
 
-def _receipt_revert_reason(self: GenLayerClient, tx_hash: HexStr) -> Optional[str]:
+def _receipt_revert_reason(self: GenLayerClient, tx_hash: HexStr) -> str | None:
     """Read Studio's additive receipt reason without weakening EVM semantics."""
     try:
         response = self.provider.make_request(
@@ -1238,7 +1241,7 @@ def _receipt_revert_reason(self: GenLayerClient, tx_hash: HexStr) -> Optional[st
 def _send_consensus_call(
     self: GenLayerClient,
     encoded_data: HexStr,
-    sender_account: Optional[LocalAccount] = None,
+    sender_account: LocalAccount | None = None,
     value: int = 0,
     operation_name: str = "Consensus call",
 ) -> HexStr:
@@ -1279,9 +1282,9 @@ def _send_consensus_call(
 def _send_transaction(
     self: GenLayerClient,
     encoded_data: HexStr,
-    sender_account: Optional[LocalAccount] = None,
+    sender_account: LocalAccount | None = None,
     value: int = 0,
-    sim_config: Optional[SimConfig] = None,
+    sim_config: SimConfig | None = None,
 ):
     if sender_account is None:
         raise GenLayerError(

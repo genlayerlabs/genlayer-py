@@ -2,11 +2,9 @@
 """Generate Markdown API reference from GenLayerClient docstrings and type hints."""
 
 import inspect
-import importlib
 import os
 import re
 import sys
-from typing import get_type_hints
 
 # Add project root to path
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
@@ -167,7 +165,7 @@ def main():
 
     readme_path = os.path.join(os.path.dirname(__file__), "..", "..", "README.md")
     index_path = os.path.join(output_dir, "index.md")
-    with open(readme_path, "r") as src, open(index_path, "w") as dst:
+    with open(readme_path) as src, open(index_path, "w") as dst:
         dst.write(clean_readme(src.read()))
     print(f"Generated: {index_path}")
 

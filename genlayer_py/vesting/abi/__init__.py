@@ -1,5 +1,5 @@
-import json
 import importlib.resources
+import json
 
 with (
     importlib.resources.as_file(
@@ -7,7 +7,7 @@ with (
             "vesting_abi.json"
         )
     ) as path,
-    open(path, "r", encoding="utf-8") as f,
+    open(path, encoding="utf-8") as f,
 ):
     VESTING_ABI = json.load(f)
 

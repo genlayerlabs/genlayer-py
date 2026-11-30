@@ -1,8 +1,8 @@
 import pytest
 
-from genlayer_py import create_client, create_account
-from genlayer_py.chains import localnet
+from genlayer_py import create_account, create_client
 from genlayer_py.assertions import tx_execution_succeeded
+from genlayer_py.chains import localnet
 
 CONTRACTS_DIR = "tests/e2e/contracts"
 
@@ -54,7 +54,7 @@ def test_custom_validators(chain_config):
 
     client = create_client(chain=chain_config["chain"], account=account)
 
-    with open(f"{CONTRACTS_DIR}/wizard_of_coin.py", "r") as f:
+    with open(f"{CONTRACTS_DIR}/wizard_of_coin.py") as f:
         code = f.read()
 
     # Deploy Contract

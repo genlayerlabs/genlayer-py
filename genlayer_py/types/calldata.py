@@ -1,7 +1,8 @@
-from typing import Union
-from eth_hash.auto import keccak
 import base64
-from collections.abc import Sequence, Mapping, Buffer
+from collections.abc import Buffer, Mapping, Sequence
+from typing import Union
+
+from eth_hash.auto import keccak
 
 
 class CalldataAddress:
@@ -76,7 +77,7 @@ class CalldataAddress:
         return self._as_bytes > r._as_bytes
 
     def __repr__(self) -> str:
-        return "addr#" + "".join(["{:02x}".format(x) for x in self._as_bytes])
+        return "addr#" + "".join([f"{x:02x}" for x in self._as_bytes])
 
 
 CalldataEncodable = Union[

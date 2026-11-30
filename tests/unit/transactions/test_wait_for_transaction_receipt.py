@@ -1,14 +1,16 @@
-import pytest
 from unittest.mock import patch
+
+import pytest
+
+from genlayer_py.exceptions import GenLayerError
 from genlayer_py.transactions.actions import (
+    _simplify_transaction_receipt,
+    is_successful,
     wait_for_decision,
     wait_for_finalization,
     wait_for_transaction_receipt,
-    _simplify_transaction_receipt,
-    is_successful,
 )
 from genlayer_py.types import ExecutionResult
-from genlayer_py.exceptions import GenLayerError
 
 TX_HASH = "0x4b8037744adab7ea8335b4f839979d20031d83a8ccdf706e0ae61312930335f6"
 

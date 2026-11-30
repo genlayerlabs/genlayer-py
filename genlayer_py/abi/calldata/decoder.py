@@ -1,9 +1,10 @@
 import collections.abc
 import typing
 
-from . import consts
 from genlayer_py.exceptions import GenLayerError
 from genlayer_py.types import CalldataAddress
+
+from . import consts
 
 
 class DecodingError(GenLayerError, ValueError):
@@ -84,18 +85,18 @@ def decode(
         code = code >> 3
         if typ == consts.TYPE_PINT:
             return code
-        elif typ == consts.TYPE_NINT:
+        if typ == consts.TYPE_NINT:
             return -code - 1
-        elif typ == consts.TYPE_BYTES:
+        if typ == consts.TYPE_BYTES:
             return memview2bytes(fetch_mem(code))
-        elif typ == consts.TYPE_STR:
+        if typ == consts.TYPE_STR:
             return fetch_str(code)
-        elif typ == consts.TYPE_ARR:
+        if typ == consts.TYPE_ARR:
             ret_arr = []
             for _i in range(code):
                 ret_arr.append(impl())
             return ret_arr
-        elif typ == consts.TYPE_MAP:
+        if typ == consts.TYPE_MAP:
             ret_dict: dict[str, typing.Any] = {}
             prev = None
             for _i in range(code):

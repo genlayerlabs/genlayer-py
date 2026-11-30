@@ -2,6 +2,7 @@ import collections.abc
 import json
 
 from genlayer_py.types import CalldataAddress
+
 from .encoder import CalldataEncodable, Encodable, EncodingError, Raw
 
 

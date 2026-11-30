@@ -5,16 +5,18 @@ This file contains common fixtures that can be used across all unit tests,
 including mocked clients, transaction data, and other reusable test utilities.
 """
 
-import pytest
 from unittest.mock import Mock
+
+import pytest
+
 from .sample_data import (
-    RAW_DEPLOY_TRANSACTION_DATA,
-    RAW_WRITE_TRANSACTION_DATA,
+    DEPLOY_TRANSACTION_HASH,
     FULL_DEPLOY_TRANSACTION_DATA,
     FULL_WRITE_TRANSACTION_DATA,
+    RAW_DEPLOY_TRANSACTION_DATA,
+    RAW_WRITE_TRANSACTION_DATA,
     SIMPLIFIED_DEPLOY_TRANSACTION_DATA,
     SIMPLIFIED_WRITE_TRANSACTION_DATA,
-    DEPLOY_TRANSACTION_HASH,
     WRITE_TRANSACTION_HASH,
 )
 
@@ -40,21 +42,20 @@ def mock_client(raw_deploy_transaction_data, raw_write_transaction_data):
             if tx_hash == DEPLOY_TRANSACTION_HASH:
                 # Deploy transaction
                 return {"result": raw_deploy_transaction_data}
-            elif tx_hash == WRITE_TRANSACTION_HASH:
+            if tx_hash == WRITE_TRANSACTION_HASH:
                 # Write transaction (transfer call)
                 return {"result": raw_write_transaction_data}
-            else:
-                # Return a generic transaction for other hashes
-                return {
-                    "result": {
-                        "hash": tx_hash,
-                        "status": "FINALIZED",
-                        "from_address": "0xd650f318A0C1F940a3b6dFeA695747fA9804D685",
-                        "to_address": "0xf72aa51B6350C18966923073d3609e1356a3fbBA",
-                        "consensus_data": {"leader_receipt": []},
-                        "type": 2,
-                    }
+            # Return a generic transaction for other hashes
+            return {
+                "result": {
+                    "hash": tx_hash,
+                    "status": "FINALIZED",
+                    "from_address": "0xd650f318A0C1F940a3b6dFeA695747fA9804D685",
+                    "to_address": "0xf72aa51B6350C18966923073d3609e1356a3fbBA",
+                    "consensus_data": {"leader_receipt": []},
+                    "type": 2,
                 }
+            }
         return {"result": None}
 
     client.provider.make_request = Mock(side_effect=mock_make_request)

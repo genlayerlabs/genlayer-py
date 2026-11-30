@@ -1,11 +1,12 @@
-import pytest
 import os
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
+
+import pytest
 from dotenv import load_dotenv
 
-from genlayer_py import create_client, create_account
+from genlayer_py import create_account, create_client
+from genlayer_py.assertions import tx_execution_failed, tx_execution_succeeded
 from genlayer_py.chains import localnet
-from genlayer_py.assertions import tx_execution_succeeded, tx_execution_failed
 
 # Load environment variables from .env file
 load_dotenv()
@@ -40,11 +41,11 @@ def test_simple_time_contract(chain_config):
 
     client = create_client(chain=chain_config["chain"], account=account)
 
-    with open(f"{CONTRACTS_DIR}/simple_time_contract.py", "r") as f:
+    with open(f"{CONTRACTS_DIR}/simple_time_contract.py") as f:
         code = f.read()
 
     # Test 1: Deploy with past start date (10 days ago)
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     past_date = (now - timedelta(days=10)).isoformat()
     deploy_tx_hash = client.deploy_contract(
         code=code, account=account, args=[past_date]

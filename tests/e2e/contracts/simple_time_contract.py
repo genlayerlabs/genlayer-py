@@ -5,7 +5,8 @@
 #   ]
 # }
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
+
 import genlayer as gl
 from genlayer.types import *
 
@@ -29,7 +30,7 @@ class SimpleTimeContract(gl.contract.Contract):
 
     def _days_since_start(self) -> int:
         """Calculate days elapsed since start date."""
-        current = datetime.now(timezone.utc)
+        current = datetime.now(UTC)
         start = datetime.fromisoformat(self.start_date)
         print(f"Current: {current}, Start: {start}")
         delta = current - start
@@ -73,7 +74,7 @@ class SimpleTimeContract(gl.contract.Contract):
     def get_status(self) -> dict:
         """Get current contract status."""
         days = self._days_since_start()
-        current = datetime.now(timezone.utc)
+        current = datetime.now(UTC)
 
         return {
             "start_date": self.start_date,

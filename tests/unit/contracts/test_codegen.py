@@ -4,7 +4,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from genlayer_py import generate_contract_types, create_account, create_client
+from genlayer_py import create_account, create_client, generate_contract_types
 from genlayer_py.abi import calldata
 from genlayer_py.chains import localnet
 from genlayer_py.types import CalldataAddress

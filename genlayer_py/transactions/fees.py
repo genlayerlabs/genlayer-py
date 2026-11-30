@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from enum import IntEnum
-from typing import Any, NotRequired, Optional, TypedDict, Union
+from typing import Any, NotRequired, TypedDict, Union
 
 from eth_abi import encode as abi_encode
 from eth_typing import HexStr
@@ -77,18 +77,18 @@ class ExternalMessageFeeParamsInput(TypedDict, total=False):
 
 
 class MessageFeeAllocationInput(TypedDict, total=False):
-    messageType: Union[MessageType, int, str]
-    message_type: Union[MessageType, int, str]
+    messageType: MessageType | int | str
+    message_type: MessageType | int | str
     onAcceptance: bool
     on_acceptance: bool
     parentIndex: BigNumberish
     parent_index: BigNumberish
     recipient: str
-    callKey: Union[str, bytes]
-    call_key: Union[str, bytes]
+    callKey: str | bytes
+    call_key: str | bytes
     budget: BigNumberish
-    feeParams: Union[str, bytes]
-    fee_params: Union[str, bytes]
+    feeParams: str | bytes
+    fee_params: str | bytes
 
 
 class MessageFeeAllocationNode(TypedDict):
@@ -155,7 +155,7 @@ class SimulationFeePreset(TypedDict, total=False):
 class NormalizedTransactionFees(TypedDict):
     distribution: FeesDistribution
     message_allocations: list[MessageFeeAllocationNode]
-    fee_value: Optional[int]
+    fee_value: int | None
     requires_fee_aware_transaction: bool
 
 
@@ -245,7 +245,7 @@ VALIDATORS_PER_ROUND = [
 ]
 
 
-def _get(mapping: Optional[dict], *names: str, default: Any = None) -> Any:
+def _get(mapping: dict | None, *names: str, default: Any = None) -> Any:
     if not mapping:
         return default
     for name in names:
@@ -254,7 +254,7 @@ def _get(mapping: Optional[dict], *names: str, default: Any = None) -> Any:
     return default
 
 
-def _dict_or_none(value: Any) -> Optional[dict]:
+def _dict_or_none(value: Any) -> dict | None:
     return value if isinstance(value, dict) else None
 
 
@@ -270,7 +270,7 @@ def _hex_from_unknown(value: Any, field_name: str, default: str = "0x") -> str:
     raise ValueError(f"{field_name} must be a 0x-prefixed hex string or bytes.")
 
 
-def to_uint(value: Optional[BigNumberish], field_name: str, fallback: int = 0) -> int:
+def to_uint(value: BigNumberish | None, field_name: str, fallback: int = 0) -> int:
     if value is None:
         return fallback
     if isinstance(value, bool):
@@ -281,7 +281,7 @@ def to_uint(value: Optional[BigNumberish], field_name: str, fallback: int = 0) -
     return normalized
 
 
-def _normalize_hex_bytes(value: Union[str, bytes, bytearray], field_name: str) -> bytes:
+def _normalize_hex_bytes(value: str | bytes | bytearray, field_name: str) -> bytes:
     if isinstance(value, bytes):
         return value
     if isinstance(value, bytearray):
@@ -291,7 +291,7 @@ def _normalize_hex_bytes(value: Union[str, bytes, bytearray], field_name: str) -
     return Web3.to_bytes(hexstr=value)
 
 
-def _normalize_bytes32(value: Union[str, bytes, bytearray], field_name: str) -> bytes:
+def _normalize_bytes32(value: str | bytes | bytearray, field_name: str) -> bytes:
     normalized = _normalize_hex_bytes(value, field_name)
     if len(normalized) != 32:
         raise ValueError(f"{field_name} must be exactly 32 bytes.")
@@ -315,7 +315,7 @@ def derive_internal_message_call_key(method_name: str = "") -> HexStr:
 
 
 def derive_external_message_call_key(
-    selector_or_calldata: Union[str, bytes, bytearray, None] = "0x",
+    selector_or_calldata: str | bytes | bytearray | None = "0x",
 ) -> HexStr:
     calldata = _normalize_hex_bytes(
         selector_or_calldata if selector_or_calldata is not None else "0x",
@@ -330,7 +330,7 @@ def deploy_call_key() -> HexStr:
     return DEPLOY_CALL_KEY
 
 
-def _normalize_message_type(value: Union[MessageType, int, str]) -> int:
+def _normalize_message_type(value: MessageType | int | str) -> int:
     if isinstance(value, MessageType):
         return int(value)
     if isinstance(value, str):
@@ -346,7 +346,7 @@ def _normalize_message_type(value: Union[MessageType, int, str]) -> int:
 
 
 def _normalize_rotations(
-    rotations: Optional[list[BigNumberish]],
+    rotations: list[BigNumberish] | None,
     appeal_rounds: int,
     field_name: str,
 ) -> list[int]:
@@ -363,7 +363,7 @@ def _normalize_rotations(
 
 
 def _create_fees_distribution(
-    fee_distribution: Optional[FeesDistributionInput],
+    fee_distribution: FeesDistributionInput | None,
     appeal_rounds: int,
     rotations: list[int],
 ) -> FeesDistribution:
@@ -430,7 +430,7 @@ def _create_fees_distribution(
 
 
 def create_fees_distribution(
-    fee_distribution: Optional[FeesDistributionInput] = None,
+    fee_distribution: FeesDistributionInput | None = None,
 ) -> FeesDistribution:
     appeal_rounds = to_uint(
         _get(fee_distribution, "appealRounds", "appeal_rounds"),
@@ -445,7 +445,7 @@ def create_fees_distribution(
 
 
 def create_top_up_fees_distribution(
-    fee_distribution: Optional[FeesDistributionInput] = None,
+    fee_distribution: FeesDistributionInput | None = None,
 ) -> FeesDistribution:
     """Normalize a Consensus top-up delta without resubmitting its schedule.
 
@@ -474,7 +474,7 @@ def create_top_up_fees_distribution(
 
 
 def encode_internal_message_fee_params(
-    params: Optional[InternalMessageFeeParamsInput] = None,
+    params: InternalMessageFeeParamsInput | None = None,
 ) -> HexStr:
     appeal_rounds = to_uint(
         _get(params, "appealRounds", "appeal_rounds"),
@@ -545,7 +545,7 @@ def encode_internal_message_fee_params(
 
 
 def encode_external_message_fee_params(
-    params: Optional[ExternalMessageFeeParamsInput] = None,
+    params: ExternalMessageFeeParamsInput | None = None,
 ) -> HexStr:
     encoded = abi_encode(
         ("(uint256,uint256)",),
@@ -566,7 +566,7 @@ def encode_external_message_fee_params(
 
 
 def normalize_message_fee_allocations(
-    allocations: Optional[list[MessageFeeAllocationInput]] = None,
+    allocations: list[MessageFeeAllocationInput] | None = None,
 ) -> list[MessageFeeAllocationNode]:
     normalized: list[MessageFeeAllocationNode] = []
     for index, allocation in enumerate(allocations or []):
@@ -649,7 +649,7 @@ def _has_non_default_fees_distribution(distribution: FeesDistribution) -> bool:
 
 
 def normalize_transaction_fees(
-    fees: Optional[TransactionFeeOptions] = None,
+    fees: TransactionFeeOptions | None = None,
 ) -> NormalizedTransactionFees:
     distribution = create_fees_distribution(_get(fees, "distribution"))
     message_allocations = normalize_message_fee_allocations(
@@ -803,7 +803,7 @@ def _default_execution_budget_per_round(policy: FeePolicyQuote) -> int:
     )
 
 
-def fee_accounting_from_simulation(simulation: Any) -> Optional[dict]:
+def fee_accounting_from_simulation(simulation: Any) -> dict | None:
     simulation_record = _dict_or_none(simulation)
     if not simulation_record:
         return None
@@ -820,9 +820,7 @@ def fee_accounting_from_simulation(simulation: Any) -> Optional[dict]:
     return _dict_or_none(_get(genvm_result, "fee_accounting", "feeAccounting"))
 
 
-def fee_report_from_simulation(
-    simulation: Any, accounting: Optional[dict]
-) -> Optional[dict]:
+def fee_report_from_simulation(simulation: Any, accounting: dict | None) -> dict | None:
     simulation_record = _dict_or_none(simulation)
     direct = _dict_or_none(
         _get(simulation_record, "feeReport", "fee_report")
@@ -835,8 +833,8 @@ def fee_report_from_simulation(
 
 
 def message_allocations_from_accounting(
-    accounting: Optional[dict],
-) -> Optional[list[MessageFeeAllocationInput]]:
+    accounting: dict | None,
+) -> list[MessageFeeAllocationInput] | None:
     raw_allocations = _get(accounting, "message_allocations", "messageAllocations")
     if raw_allocations is None:
         return None
@@ -1056,7 +1054,7 @@ def observed_simulation_fee_usage(
 def transaction_fee_estimate_from_studio_estimate(
     result: Any,
     policy: FeePolicyQuote,
-) -> Optional[TransactionFeeEstimate]:
+) -> TransactionFeeEstimate | None:
     estimate = _dict_or_none(result)
     if estimate is None:
         return None
@@ -1169,7 +1167,7 @@ def build_estimated_fees_options_from_simulation(
 
 
 def build_estimated_fees_distribution(
-    options: Optional[FeeEstimateOptions],
+    options: FeeEstimateOptions | None,
     policy: FeePolicyQuote,
     default_consensus_max_rotations: BigNumberish,
 ) -> FeesDistribution:
@@ -1403,7 +1401,7 @@ def build_add_transaction_params_tuple(
     valid_until: int,
     salt_nonce: int,
     user_value: int,
-    tx_data: Union[HexStr, str, bytes],
+    tx_data: HexStr | str | bytes,
     transaction_fees: NormalizedTransactionFees,
 ) -> tuple:
     tx_calldata = (
@@ -1432,11 +1430,11 @@ def encode_fee_aware_add_transaction_data(
     recipient_address: str,
     num_of_initial_validators: int,
     max_rotations: int,
-    tx_data: Union[HexStr, str, bytes],
+    tx_data: HexStr | str | bytes,
     valid_until: int,
     salt_nonce: int = 0,
     user_value: int = 0,
-    transaction_fees: Optional[NormalizedTransactionFees] = None,
+    transaction_fees: NormalizedTransactionFees | None = None,
 ) -> HexStr:
     normalized_fees = transaction_fees or normalize_transaction_fees()
     params_tuple = build_add_transaction_params_tuple(

@@ -1,16 +1,17 @@
-import genlayer_py
-import genlayer_py.types as public_types
-import pytest
 from types import SimpleNamespace
 
+import pytest
+
+import genlayer_py
+import genlayer_py.types as public_types
 from genlayer_py.chains import localnet
 from genlayer_py.transactions.actions import get_transaction
 from genlayer_py.types.transactions import (
+    PROTOCOL_TRANSACTION_STATUS_NUMBER_TO_NAME,
     CanceledTransactionLifecycle,
     DecidedTransactionLifecycle,
     FinalizedTransactionLifecycle,
     ProcessingTransactionLifecycle,
-    PROTOCOL_TRANSACTION_STATUS_NUMBER_TO_NAME,
     ProtocolTransactionStatus,
     ResolutionAction,
     ResolutionSource,

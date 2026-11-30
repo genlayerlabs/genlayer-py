@@ -1,9 +1,10 @@
 # { "Depends": "py-genlayer:test" }
 
 import json
+from datetime import datetime
 from enum import Enum
-from datetime import datetime, timezone
 from urllib.parse import urlparse
+
 import genlayer as gl
 from genlayer.types import *
 

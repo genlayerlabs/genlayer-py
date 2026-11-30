@@ -3,8 +3,10 @@
 from types import SimpleNamespace
 from unittest.mock import Mock, call
 
-import genlayer_py.transactions.actions as transaction_actions
 import pytest
+
+import genlayer_py.transactions.actions as transaction_actions
+from genlayer_py.chains import localnet, studio_devnet
 from genlayer_py.consensus.abi import (
     CONSENSUS_DATA_ABI,
     CONSENSUS_DATA_ABI_V06,
@@ -25,7 +27,6 @@ from genlayer_py.types.transactions import (
     ResolutionAction,
     ResolutionSource,
 )
-from genlayer_py.chains import localnet, studio_devnet
 
 TX_HASH = "0x" + "ab" * 32
 CONSENSUS_DATA_ADDRESS = "0x" + "11" * 20
@@ -558,7 +559,7 @@ def test_train_vote_and_execution_enums_cover_every_contract_ordinal():
         "4": VoteType.NONDET_DISAGREE,
         "5": VoteType.DETERMINISTIC_VIOLATION,
     }
-    assert VOTE_TYPE_NUMBER_TO_NAME == expected
-    assert EXECUTION_RESULT_NUMBER_TO_NAME == {
+    assert expected == VOTE_TYPE_NUMBER_TO_NAME
+    assert {
         ordinal: ExecutionResult(member.value) for ordinal, member in expected.items()
-    }
+    } == EXECUTION_RESULT_NUMBER_TO_NAME

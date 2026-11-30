@@ -27,9 +27,9 @@ from genlayer_py.transactions.fees import (
     calculate_local_round_fees,
     create_fees_distribution,
     create_top_up_fees_distribution,
+    deploy_call_key,
     derive_external_message_call_key,
     derive_internal_message_call_key,
-    deploy_call_key,
     encode_external_message_fee_params,
     encode_internal_message_fee_params,
     extract_studio_fee_policy,
@@ -198,9 +198,12 @@ def test_derive_internal_message_call_key_hashes_exact_32_byte_method_name():
 
 def test_derive_message_call_key_constants_for_deploy_and_unnamed():
     # Wildcard is the untagged hash of empty bytes — outside the derived-key space.
-    assert CALL_KEY_WILDCARD == eth_utils.keccak(b"")
-    assert CALL_KEY_WILDCARD == bytes.fromhex(
-        "c5d2460186f7233c927e7db2dcc703c0e500b653ca82273b7bfad8045d85a470"
+    assert eth_utils.keccak(b"") == CALL_KEY_WILDCARD
+    assert (
+        bytes.fromhex(
+            "c5d2460186f7233c927e7db2dcc703c0e500b653ca82273b7bfad8045d85a470"
+        )
+        == CALL_KEY_WILDCARD
     )
     # Empty name derives bytes32(0): the natural key for deploy and emit_transfer.
     assert DEPLOY_CALL_KEY == "0x" + "00" * 32

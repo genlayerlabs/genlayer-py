@@ -1,9 +1,10 @@
 from __future__ import annotations
 
-from genlayer_py.exceptions import GenLayerError
-from .utils import is_studio_chain
-
 from typing import TYPE_CHECKING
+
+from genlayer_py.exceptions import GenLayerError
+
+from .utils import is_studio_chain
 
 if TYPE_CHECKING:
     from genlayer_py.client import GenLayerClient

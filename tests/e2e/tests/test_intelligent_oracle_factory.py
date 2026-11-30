@@ -1,11 +1,12 @@
-import time
-import pytest
 import os
+import time
+
+import pytest
 from dotenv import load_dotenv
 
-from genlayer_py import create_client, create_account
-from genlayer_py.chains import localnet, studionet, testnet_bradbury
+from genlayer_py import create_account, create_client
 from genlayer_py.assertions import tx_execution_succeeded
+from genlayer_py.chains import localnet, studionet, testnet_bradbury
 
 # Load environment variables from .env file
 load_dotenv()
@@ -71,10 +72,10 @@ def test_intelligent_oracle_factory_pattern(chain_config):
     client = create_client(chain=chain_config["chain"], account=account)
 
     # Load contract codes
-    with open(f"{CONTRACTS_DIR}/intelligent_oracle.py", "r") as f:
+    with open(f"{CONTRACTS_DIR}/intelligent_oracle.py") as f:
         intelligent_oracle_code = f.read()
 
-    with open(f"{CONTRACTS_DIR}/intelligent_oracle_factory.py", "r") as f:
+    with open(f"{CONTRACTS_DIR}/intelligent_oracle_factory.py") as f:
         registry_code = f.read()
 
     # Deploy the Registry contract with the IntelligentOracle code

@@ -4,10 +4,10 @@ Run with an isolated environment containing the built wheel and mypy.
 Run explicitly with: uv run pytest tests/packaging -m packaging
 """
 
-from pathlib import Path
 import subprocess
 import sys
 import tempfile
+from pathlib import Path
 
 import genlayer_py
 from genlayer_py.contracts.codegen import generate_contract_types

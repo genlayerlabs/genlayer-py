@@ -1,12 +1,13 @@
-import pytest
 import os
+
+import pytest
 from dotenv import load_dotenv
 
-from genlayer_py import create_client, create_account
-from genlayer_py.chains import localnet, studionet, testnet_bradbury
-from genlayer_py.types import GenLayerTransaction
-from genlayer_py.client import GenLayerClient
+from genlayer_py import create_account, create_client
 from genlayer_py.assertions import tx_execution_succeeded
+from genlayer_py.chains import localnet, studionet, testnet_bradbury
+from genlayer_py.client import GenLayerClient
+from genlayer_py.types import GenLayerTransaction
 
 # Load environment variables from .env file
 load_dotenv()
@@ -96,10 +97,10 @@ def test_multi_tenant_storage(chain_config):
     client_b = create_client(chain=chain_config["chain"], account=user_account_b)
 
     # Load contract codes
-    with open(f"{CONTRACTS_DIR}/storage.py", "r") as f:
+    with open(f"{CONTRACTS_DIR}/storage.py") as f:
         storage_code = f.read()
 
-    with open(f"{CONTRACTS_DIR}/multi_tenant_storage.py", "r") as f:
+    with open(f"{CONTRACTS_DIR}/multi_tenant_storage.py") as f:
         multi_tenant_storage_code = f.read()
 
     # Deploy first Storage Contract

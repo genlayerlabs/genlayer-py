@@ -1,17 +1,29 @@
 from __future__ import annotations
 
-from genlayer_py.logging import logger
 import json
-from typing import Any, Dict, List, Literal, Optional
-from web3 import Web3
-from web3.types import _Hash32
-from eth_typing import Address, HexStr
-from web3.logs import DISCARD
+import time
+from typing import TYPE_CHECKING, Any, Literal
 
+from eth_typing import Address, HexStr
+from web3 import Web3
+from web3.logs import DISCARD
+from web3.types import _Hash32
+
+from genlayer_py.chains.utils import is_studio_chain
 from genlayer_py.config import transaction_config
+from genlayer_py.consensus.abi import (
+    ADDRESS_MANAGER_ABI,
+    CONSENSUS_DATA_BIG_ROUNDS_ABI,
+    ROUNDS_STORAGE_READ_ABI,
+    TRANSACTION_MANAGER_READ_ABI,
+)
+from genlayer_py.exceptions import GenLayerError
+from genlayer_py.logging import logger
 from genlayer_py.types import (
-    ExecutionResult,
     EXECUTION_RESULT_NUMBER_TO_NAME,
+    ExecutionResult,
+    GenLayerRawTransaction,
+    GenLayerTransaction,
 )
 from genlayer_py.types.transactions import (
     PROTOCOL_TRANSACTION_STATUS_NAME_TO_NUMBER,
@@ -23,21 +35,10 @@ from genlayer_py.types.transactions import (
     transaction_lifecycle_from_protocol_status,
     transaction_outcome_from_protocol_result,
 )
-from genlayer_py.consensus.abi import (
-    ADDRESS_MANAGER_ABI,
-    CONSENSUS_DATA_BIG_ROUNDS_ABI,
-    ROUNDS_STORAGE_READ_ABI,
-    TRANSACTION_MANAGER_READ_ABI,
-)
-from genlayer_py.exceptions import GenLayerError
-from typing import TYPE_CHECKING
-from genlayer_py.types import GenLayerTransaction, GenLayerRawTransaction
-import time
-from genlayer_py.chains.utils import is_studio_chain
 from genlayer_py.utils.jsonifier import (
+    b64_to_array,
     calldata_to_user_friendly_json,
     result_to_user_friendly_json,
-    b64_to_array,
 )
 
 # Fields to remove from simplified transaction receipts
@@ -83,7 +84,7 @@ if TYPE_CHECKING:
 TRANSACTION_ARRAY_PAGE_SIZE = 64
 
 
-def _normalize_execution_result_name(value: Any) -> Optional[ExecutionResult]:
+def _normalize_execution_result_name(value: Any) -> ExecutionResult | None:
     if isinstance(value, ExecutionResult):
         return value
     if isinstance(value, str) and value in ExecutionResult._value2member_map_:
@@ -257,7 +258,7 @@ def _resolve_contract(
     self: GenLayerClient,
     address_manager,
     name: str,
-    abi: List[dict],
+    abi: list[dict],
     block_number: int,
 ):
     contract_address = _call_at_block(
@@ -272,8 +273,8 @@ def _read_round_validators(
     round_number: int,
     validators_count: int,
     block_number: int,
-) -> List[Address]:
-    validators: List[Address] = []
+) -> list[Address]:
+    validators: list[Address] = []
     for offset in range(0, validators_count, TRANSACTION_ARRAY_PAGE_SIZE):
         page, total = _call_at_block(
             big_rounds_contract.functions.getRoundValidatorsPaged(
@@ -304,8 +305,8 @@ def _read_consumed_validators(
     transaction_hash: _Hash32,
     validators_count: int,
     block_number: int,
-) -> List[Address]:
-    validators: List[Address] = []
+) -> list[Address]:
+    validators: list[Address] = []
     for offset in range(0, validators_count, TRANSACTION_ARRAY_PAGE_SIZE):
         page, total = _call_at_block(
             big_rounds_contract.functions.getConsumedValidatorsPaged(
@@ -592,7 +593,7 @@ def _studio_protocol_status(value: Any) -> ProtocolTransactionStatus:
 def _studio_transaction_lifecycle_fallback(
     self: GenLayerClient,
     transaction_hash: _Hash32,
-    timestamp: Optional[int],
+    timestamp: int | None,
     cause: Any,
 ) -> ProtocolTransactionLifecycle:
     """Expose only the lifecycle facts current Studio can prove."""
@@ -631,7 +632,7 @@ def _studio_transaction_lifecycle_fallback(
 def get_transaction_lifecycle(
     self: GenLayerClient,
     transaction_hash: _Hash32,
-    timestamp: Optional[int] = None,
+    timestamp: int | None = None,
 ) -> ProtocolTransactionLifecycle:
     """Return the raw stored/projected resolution-kernel view.
 
@@ -645,7 +646,7 @@ def get_transaction_lifecycle(
             if isinstance(transaction_hash, bytes)
             else transaction_hash
         )
-        params: Dict[str, Any] = {"txId": tx_id}
+        params: dict[str, Any] = {"txId": tx_id}
         if timestamp is not None:
             params["timestamp"] = timestamp
         try:
@@ -745,7 +746,7 @@ def get_transaction(
 
 def _decode_triggered_txs(
     self: GenLayerClient, tx: GenLayerTransaction
-) -> List[HexStr]:
+) -> list[HexStr]:
     lifecycle = tx["lifecycle"]
     state = lifecycle["state"]
     accepted = state == "decided" and lifecycle.get("outcome") == "accepted"
@@ -762,7 +763,7 @@ def _decode_triggered_txs(
 
     def process_events_for_status(
         event_status: Literal["accepted", "finalized"],
-    ) -> List[HexStr]:
+    ) -> list[HexStr]:
         """Helper function to process events for a given status."""
         event_signature_hash = event_hashes_by_status[event_status]
         from_block = int(tx["read_state_block_range"]["proposal_block"])
@@ -806,7 +807,7 @@ def _decode_triggered_txs(
 def get_triggered_transaction_ids(
     self: GenLayerClient,
     transaction_hash: _Hash32,
-) -> List[HexStr]:
+) -> list[HexStr]:
     if is_studio_chain(self.chain):
         tx = get_transaction(self, transaction_hash)
         return tx.get("triggered_transactions", [])
@@ -819,7 +820,7 @@ def debug_trace_transaction(
     self: GenLayerClient,
     transaction_hash: _Hash32,
     round: int = 0,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     response = self.provider.make_request(
         method="gen_dbg_traceTransaction",
         params=[
@@ -943,17 +944,16 @@ def _simplify_transaction_receipt(tx: GenLayerTransaction) -> GenLayerTransactio
 
                     filtered_dict[key] = simplified_consensus
                     continue
-                elif isinstance(value, (dict, list)):
+                if isinstance(value, (dict, list)):
                     result = remove_non_readable_fields(value, current_path)
                     if result:  # Only include if not empty after filtering
                         filtered_dict[key] = result
                 else:
                     filtered_dict[key] = value
             return filtered_dict
-        elif isinstance(obj, list):
+        if isinstance(obj, list):
             return [remove_non_readable_fields(item, path) for item in obj if item]
-        else:
-            return obj
+        return obj
 
     return remove_non_readable_fields(simplified_tx)
 
@@ -986,7 +986,7 @@ def _decode_localnet_transaction(tx: GenLayerTransaction) -> GenLayerTransaction
                         try:
                             decoded_outputs[key] = result_to_user_friendly_json(value)
                         except Exception as e:
-                            logger.warning(f"Error decoding eq_output {key}: {str(e)}")
+                            logger.warning(f"Error decoding eq_output {key}: {e!s}")
                             decoded_outputs[key] = value
                     receipt["eq_outputs"] = decoded_outputs
 
@@ -997,5 +997,5 @@ def _decode_localnet_transaction(tx: GenLayerTransaction) -> GenLayerTransaction
             }
 
     except Exception as e:
-        logger.warning(f"Error decoding transaction: {str(e)}")
+        logger.warning(f"Error decoding transaction: {e!s}")
     return tx

@@ -9,9 +9,9 @@ ci-core-e2e-runner tooling suite instead, since it needs a live node.
 from types import SimpleNamespace
 from unittest.mock import Mock
 
+import pytest
 from eth_abi import decode as abi_decode
 from eth_utils import keccak
-import pytest
 from web3 import Web3
 
 import genlayer_py.staking.actions as staking_actions

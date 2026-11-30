@@ -1,10 +1,11 @@
-import pytest
 import os
+
+import pytest
 from dotenv import load_dotenv
 
-from genlayer_py import create_client, create_account
-from genlayer_py.chains import localnet, studionet, testnet_bradbury
+from genlayer_py import create_account, create_client
 from genlayer_py.assertions import tx_execution_succeeded
+from genlayer_py.chains import localnet, studionet, testnet_bradbury
 
 # Load environment variables from .env file
 load_dotenv()
@@ -58,7 +59,7 @@ def test_log_indexer(chain_config):
 
     client = create_client(chain=chain_config["chain"], account=account)
 
-    with open(f"{CONTRACTS_DIR}/{chain_config['contract_file']}", "r") as f:
+    with open(f"{CONTRACTS_DIR}/{chain_config['contract_file']}") as f:
         code = f.read()
 
     # Deploy Contract

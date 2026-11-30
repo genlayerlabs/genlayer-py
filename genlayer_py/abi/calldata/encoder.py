@@ -3,9 +3,10 @@ import collections.abc
 import dataclasses
 import typing
 
-from . import consts
 from genlayer_py.exceptions import GenLayerError
 from genlayer_py.types import CalldataAddress
+
+from . import consts
 
 
 class EncodingError(GenLayerError, TypeError):

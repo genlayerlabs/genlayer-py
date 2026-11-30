@@ -5,12 +5,13 @@
 #   ]
 # }
 
-import numpy as np
-import genlayer as gl
-from genlayer.types import *
-import genlayermodelwrappers
-from dataclasses import dataclass
 import typing
+from dataclasses import dataclass
+
+import genlayer as gl
+import genlayermodelwrappers
+import numpy as np
+from genlayer.types import *
 
 
 @gl.storage.allow

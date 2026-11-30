@@ -19,11 +19,12 @@ run `uv lock` and commit `uv.lock`: CI runs `uv lock --check`
 ## Git Hooks
 
 ```bash
-uvx pre-commit install
+uv run pre-commit install
 ```
 
 `.pre-commit-config.yaml` formats Python with Black, checks local Markdown links and checks commit messages, see
-[committing.md](committing.md). `uvx pre-commit run --all-files` runs them on the whole tree
+[committing.md](committing.md). `uv run pre-commit run --all-files` runs them on the whole tree, as CI does, with the
+`pre-commit` version from `uv.lock`
 
 ## Building
 

@@ -15,6 +15,9 @@ jobs:
     strategy:
       matrix:
         python-version: [3.12, 3.13]
+    env:
+      # Overrides .python-version for the whole job, uv run included
+      UV_PYTHON: ${{ matrix.python-version }}
 
     steps:
       - name: Setup | Checkout Repository

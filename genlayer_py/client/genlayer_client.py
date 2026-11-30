@@ -1,4 +1,4 @@
-from typing import AnyStr, Literal
+from typing import Any, Literal
 
 from eth_account.signers.local import LocalAccount
 from eth_typing import Address, ChecksumAddress, HexStr
@@ -35,6 +35,7 @@ from genlayer_py.contracts.actions import (
 )
 from genlayer_py.provider import GenLayerProvider
 from genlayer_py.staking.actions import (
+    AddressLike,
     active_validators,
     active_validators_count,
     banned_validators,
@@ -80,8 +81,11 @@ from genlayer_py.transactions.actions import (
 )
 from genlayer_py.transactions.fees import (
     FeeEstimateOptions,
+    FeePolicyQuote,
+    FeesDistribution,
     FeesDistributionInput,
     SimulationFeeEstimateOptions,
+    TransactionFeeEstimate,
     TransactionFeeOptions,
 )
 from genlayer_py.types import (
@@ -104,7 +108,7 @@ class GenLayerClient(Eth):
 
     def __init__(
         self, chain_config: GenLayerChain, account: LocalAccount | None = None
-    ):
+    ) -> None:
         self.chain = chain_config
         self.local_account = account
         url = chain_config.rpc_urls["default"]["http"][0]
@@ -147,7 +151,7 @@ class GenLayerClient(Eth):
         raw_return: bool = False,
         transaction_hash_variant: TransactionHashVariant = TransactionHashVariant.LATEST_NONFINAL,
         sim_config: SimConfig | None = None,
-    ):
+    ) -> CalldataEncodable:
         """Executes a read-only contract call without modifying state."""
         return read_contract(
             self=self,
@@ -174,8 +178,12 @@ class GenLayerClient(Eth):
         sim_config: SimConfig | None = None,
         valid_until: int | None = None,
         fees: TransactionFeeOptions | None = None,
-    ):
-        """Executes a state-modifying function on a contract through consensus. Returns the transaction hash."""
+    ) -> HexStr:
+        """Executes a state-modifying function on a contract through consensus.
+
+        ``value`` is in wei; the resolved ``fees`` fee value is sent on top of it.
+        Returns the GenLayer transaction id, not the EVM transaction hash.
+        """
         return write_contract(
             self=self,
             address=address,
@@ -203,7 +211,7 @@ class GenLayerClient(Eth):
         fees: TransactionFeeOptions | None = None,
         sim_config: SimConfig | None = None,
         transaction_hash_variant: TransactionHashVariant = TransactionHashVariant.LATEST_NONFINAL,
-    ):
+    ) -> dict[str, Any]:
         """Simulates a state-modifying contract call without executing on-chain. Localnet only."""
         return simulate_write_contract(
             self=self,
@@ -230,8 +238,11 @@ class GenLayerClient(Eth):
         sim_config: SimConfig | None = None,
         valid_until: int | None = None,
         fees: TransactionFeeOptions | None = None,
-    ):
-        """Deploys a new intelligent contract to GenLayer. Returns the transaction hash."""
+    ) -> HexStr:
+        """Deploys a new intelligent contract to GenLayer.
+
+        Returns the GenLayer transaction id, not the EVM transaction hash.
+        """
         return deploy_contract(
             self=self,
             code=code,
@@ -257,7 +268,7 @@ class GenLayerClient(Eth):
 
     def get_contract_schema_for_code(
         self,
-        contract_code: AnyStr,
+        contract_code: str | bytes,
     ) -> ContractSchema:
         """Generates a schema for contract code without deploying it. Localnet only."""
         return get_contract_schema_for_code(
@@ -265,28 +276,28 @@ class GenLayerClient(Eth):
             contract_code=contract_code,
         )
 
-    def get_current_fee_policy(self):
+    def get_current_fee_policy(self) -> FeePolicyQuote:
         """Returns the active fee price policy used to build user-side caps."""
         return get_current_fee_policy(self=self)
 
     def estimate_fees_distribution(
         self,
         options: FeeEstimateOptions | None = None,
-    ):
+    ) -> FeesDistribution:
         """Builds a fee distribution with caps derived from the active fee policy."""
         return estimate_fees_distribution(self=self, options=options)
 
     def estimate_transaction_fees(
         self,
         options: FeeEstimateOptions | None = None,
-    ):
+    ) -> TransactionFeeEstimate:
         """Builds a complete transaction fees object, including feeValue."""
         return estimate_transaction_fees(self=self, options=options)
 
     def estimate_transaction_fees_from_simulation(
         self,
         options: SimulationFeeEstimateOptions,
-    ):
+    ) -> TransactionFeeEstimate:
         """Builds a complete transaction fees object from a representative simulation."""
         return estimate_transaction_fees_from_simulation(self=self, options=options)
 
@@ -302,7 +313,7 @@ class GenLayerClient(Eth):
         options: FeeEstimateOptions | None = None,
         sim_config: SimConfig | None = None,
         transaction_hash_variant: TransactionHashVariant = TransactionHashVariant.LATEST_NONFINAL,
-    ):
+    ) -> TransactionFeeEstimate:
         """Builds a complete transaction fees object for a concrete write call."""
         return estimate_transaction_fees_for_write(
             self=self,
@@ -325,7 +336,10 @@ class GenLayerClient(Eth):
         value: int,
         account: LocalAccount | None = None,
     ) -> HexStr:
-        """Deposits additional fee budget for an existing consensus transaction."""
+        """Deposits additional fee budget for an existing consensus transaction.
+
+        ``value`` is in wei. Returns the EVM transaction hash.
+        """
         return top_up_fees(
             self=self,
             transaction_id=transaction_id,
@@ -357,7 +371,8 @@ class GenLayerClient(Eth):
         )
 
     # Transaction actions
-    def wait_for_transaction_receipt(
+    # Shadows Eth.wait_for_transaction_receipt with GenLayer consensus polling
+    def wait_for_transaction_receipt(  # pyright: ignore[reportIncompatibleMethodOverride]
         self,
         transaction_hash: _Hash32,
         wait_until: Literal["decided", "finalized"] = "decided",
@@ -365,7 +380,13 @@ class GenLayerClient(Eth):
         retries: int = transaction_config.retries,
         full_transaction: bool = False,
     ) -> GenLayerTransaction:
-        """Poll for a stored decision (default) or stored finalization."""
+        """Poll for a stored decision (default) or stored finalization.
+
+        Polls every ``interval`` ms at most ``retries`` times, then raises
+        ``GenLayerError``; also raises it if the transaction is missing, or is
+        canceled while waiting for ``finalized``. The result is simplified
+        unless ``full_transaction``.
+        """
         return wait_for_transaction_receipt(
             self=self,
             transaction_hash=transaction_hash,
@@ -382,7 +403,10 @@ class GenLayerClient(Eth):
         retries: int = transaction_config.retries,
         full_transaction: bool = False,
     ) -> GenLayerTransaction:
-        """Poll until the stored transaction state is decided or terminal."""
+        """Poll until the stored transaction state is decided or terminal.
+
+        Polling and the return value are as in ``wait_for_transaction_receipt``.
+        """
         return wait_for_decision(
             self=self,
             transaction_hash=transaction_hash,
@@ -398,7 +422,11 @@ class GenLayerClient(Eth):
         retries: int = transaction_config.retries,
         full_transaction: bool = False,
     ) -> GenLayerTransaction:
-        """Poll until the stored transaction state is finalized."""
+        """Poll until the stored transaction state is finalized.
+
+        Polling and the return value are as in ``wait_for_transaction_receipt``;
+        also raises ``GenLayerError`` if the transaction is canceled.
+        """
         return wait_for_finalization(
             self=self,
             transaction_hash=transaction_hash,
@@ -407,7 +435,8 @@ class GenLayerClient(Eth):
             full_transaction=full_transaction,
         )
 
-    def get_transaction(
+    # Shadows Eth.get_transaction with the decoded GenLayer transaction
+    def get_transaction(  # pyright: ignore[reportIncompatibleMethodOverride]
         self,
         transaction_hash: _Hash32,
     ) -> GenLayerTransaction:
@@ -440,7 +469,7 @@ class GenLayerClient(Eth):
     def get_triggered_transaction_ids(
         self,
         transaction_hash: _Hash32,
-    ) -> list:
+    ) -> list[HexStr]:
         """Returns transaction IDs of child transactions created from emitted messages."""
         return get_triggered_transaction_ids(
             self=self, transaction_hash=transaction_hash
@@ -450,7 +479,7 @@ class GenLayerClient(Eth):
         self,
         transaction_hash: _Hash32,
         round: int = 0,
-    ) -> dict:
+    ) -> dict[str, Any]:
         """Fetches the full execution trace including return data, stdout, stderr, and GenVM logs."""
         return debug_trace_transaction(
             self=self, transaction_hash=transaction_hash, round=round
@@ -462,7 +491,7 @@ class GenLayerClient(Eth):
         account: LocalAccount | None = None,
         value: int | None = None,
         expected_decision_id: int | None = None,
-    ):
+    ) -> HexStr:
         """Appeals a consensus transaction to trigger a new round of validation.
         Returns the original transaction_id (appeals operate on the same tx).
         Missing decision/value inputs are filled from the authoritative quote
@@ -480,11 +509,11 @@ class GenLayerClient(Eth):
         """Returns the current consensus round number for a transaction."""
         return get_round_number(self=self, transaction_id=transaction_id)
 
-    def get_round_data(self, transaction_id: HexStr, round: int) -> dict:
+    def get_round_data(self, transaction_id: HexStr, round: int) -> tuple[Any, ...]:
         """Returns detailed data for a specific consensus round."""
         return get_round_data(self=self, transaction_id=transaction_id, round=round)
 
-    def get_last_round_data(self, transaction_id: HexStr) -> tuple:
+    def get_last_round_data(self, transaction_id: HexStr) -> list[Any]:
         """Returns the current round number and its data."""
         return get_last_round_data(self=self, transaction_id=transaction_id)
 
@@ -520,7 +549,7 @@ class GenLayerClient(Eth):
         """Returns the current staking epoch."""
         return staking_epoch(self=self)
 
-    def active_validators(self) -> list:
+    def active_validators(self) -> list[ChecksumAddress]:
         """Returns ValidatorWallet addresses currently eligible for duties."""
         return active_validators(self=self)
 
@@ -528,7 +557,7 @@ class GenLayerClient(Eth):
         """Returns the number of validators currently eligible for duties."""
         return active_validators_count(self=self)
 
-    def joined_validators(self) -> list:
+    def joined_validators(self) -> list[ChecksumAddress]:
         """Returns every ValidatorWallet in the append-only joined registry."""
         return joined_validators(self=self)
 
@@ -536,18 +565,20 @@ class GenLayerClient(Eth):
         """Returns the size of the append-only joined validator registry."""
         return joined_validators_count(self=self)
 
-    def is_validator(self, address) -> bool:
+    def is_validator(self, address: AddressLike) -> bool:
         return is_validator(self=self, address=address)
 
-    def get_validator_info(self, validator) -> dict:
+    def get_validator_info(self, validator: AddressLike) -> tuple[Any, ...]:
         """Returns the raw validatorView struct for a validator wallet."""
         return get_validator_info(self=self, validator=validator)
 
-    def get_stake_info(self, delegator, validator) -> dict:
+    def get_stake_info(self, delegator: AddressLike, validator: AddressLike) -> int:
         """Returns a delegator's stake position on a validator."""
         return get_stake_info(self=self, delegator=delegator, validator=validator)
 
-    def banned_validators(self, start_index: int = 0, size: int = 100) -> list:
+    def banned_validators(
+        self, start_index: int = 0, size: int = 100
+    ) -> list[ChecksumAddress]:
         return banned_validators(self=self, start_index=start_index, size=size)
 
     def validator_min_stake(self) -> int:
@@ -561,7 +592,7 @@ class GenLayerClient(Eth):
         amount: int,
         registration: OperatorRegistrationProof | None = None,
         account: LocalAccount | None = None,
-        operator=None,
+        operator: AddressLike | None = None,
     ) -> HexBytes:
         """Joins with a proof-bound operator key and deploys a ValidatorWallet."""
         return validator_join(
@@ -579,7 +610,7 @@ class GenLayerClient(Eth):
         return get_validator_join_context(self=self, account=account)
 
     def validator_deposit(
-        self, validator, amount: int, account: LocalAccount | None = None
+        self, validator: AddressLike, amount: int, account: LocalAccount | None = None
     ) -> HexBytes:
         """Adds stake to an active validator. Routed via the wallet so
         Staking sees msg.sender == wallet (required by the contract)."""
@@ -588,7 +619,7 @@ class GenLayerClient(Eth):
         )
 
     def validator_exit(
-        self, validator, shares: int, account: LocalAccount | None = None
+        self, validator: AddressLike, shares: int, account: LocalAccount | None = None
     ) -> HexBytes:
         """Burns validator shares. Routed via the wallet."""
         return validator_exit(
@@ -596,29 +627,37 @@ class GenLayerClient(Eth):
         )
 
     def validator_claim(
-        self, validator, account: LocalAccount | None = None
+        self, validator: AddressLike, account: LocalAccount | None = None
     ) -> HexBytes:
         return validator_claim(self=self, validator=validator, account=account)
 
     def validator_prime(
-        self, validator, account: LocalAccount | None = None
+        self, validator: AddressLike, account: LocalAccount | None = None
     ) -> HexBytes:
         return validator_prime(self=self, validator=validator, account=account)
 
     def set_operator(
-        self, validator, operator, account: LocalAccount | None = None
+        self,
+        validator: AddressLike,
+        operator: AddressLike,
+        account: LocalAccount | None = None,
     ) -> HexBytes:
         """Raises with migration guidance for proof-based operator rotation."""
         return set_operator(
             self=self, validator=validator, operator=operator, account=account
         )
 
-    def get_operator_transfer_context(self, validator):
+    def get_operator_transfer_context(
+        self, validator: AddressLike
+    ) -> OperatorRegistrationContext:
         """Wallet-bound context for building a rotation proof."""
         return get_operator_transfer_context(self=self, validator=validator)
 
     def initiate_operator_transfer(
-        self, validator, registration, account: LocalAccount | None = None
+        self,
+        validator: AddressLike,
+        registration: OperatorRegistrationProof,
+        account: LocalAccount | None = None,
     ) -> HexBytes:
         """Starts the two-step operator rotation (CON-715)."""
         return initiate_operator_transfer(
@@ -626,7 +665,7 @@ class GenLayerClient(Eth):
         )
 
     def complete_operator_transfer(
-        self, validator, account: LocalAccount | None = None
+        self, validator: AddressLike, account: LocalAccount | None = None
     ) -> HexBytes:
         """Finalises a pending operator rotation."""
         return complete_operator_transfer(
@@ -634,37 +673,37 @@ class GenLayerClient(Eth):
         )
 
     def cancel_operator_transfer(
-        self, validator, account: LocalAccount | None = None
+        self, validator: AddressLike, account: LocalAccount | None = None
     ) -> HexBytes:
         """Abandons a pending operator rotation."""
         return cancel_operator_transfer(self=self, validator=validator, account=account)
 
-    def get_pending_operator(self, validator) -> dict:
+    def get_pending_operator(self, validator: AddressLike) -> dict[str, Any]:
         """Pending operator and when its transfer was initiated."""
         return get_pending_operator(self=self, validator=validator)
 
     def set_identity(
-        self, validator, moniker: str, account: LocalAccount | None = None
+        self, validator: AddressLike, moniker: str, account: LocalAccount | None = None
     ) -> HexBytes:
         return set_identity(
             self=self, validator=validator, moniker=moniker, account=account
         )
 
     def delegator_join(
-        self, validator, amount: int, account: LocalAccount | None = None
+        self, validator: AddressLike, amount: int, account: LocalAccount | None = None
     ) -> HexBytes:
         return delegator_join(
             self=self, validator=validator, amount=amount, account=account
         )
 
     def delegator_exit(
-        self, validator, shares: int, account: LocalAccount | None = None
+        self, validator: AddressLike, shares: int, account: LocalAccount | None = None
     ) -> HexBytes:
         return delegator_exit(
             self=self, validator=validator, shares=shares, account=account
         )
 
     def delegator_claim(
-        self, validator, account: LocalAccount | None = None
+        self, validator: AddressLike, account: LocalAccount | None = None
     ) -> HexBytes:
         return delegator_claim(self=self, validator=validator, account=account)

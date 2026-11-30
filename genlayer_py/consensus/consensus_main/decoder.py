@@ -1,5 +1,8 @@
+from typing import Any
+
 import rlp
-from eth_abi import decode as abi_decode
+from eth_abi.abi import decode as abi_decode
+from eth_typing import HexStr
 from web3 import Web3
 
 from genlayer_py.abi import calldata
@@ -16,10 +19,16 @@ from genlayer_py.transactions.fees import (
 )
 
 
-def decode_add_transaction_data(encoded_data):
+def decode_add_transaction_data(encoded_data: str) -> dict[str, Any]:
+    """Decodes fee-aware and legacy addTransaction calldata.
+
+    Raises ``ValueError`` for any other selector.
+    """
     w3 = Web3()
     selector = encoded_data[2:10] if encoded_data.startswith("0x") else encoded_data[:8]
-    payload = encoded_data[10:] if encoded_data.startswith("0x") else encoded_data[8:]
+    payload = HexStr(
+        encoded_data[10:] if encoded_data.startswith("0x") else encoded_data[8:]
+    )
 
     if selector == ADD_TRANSACTION_WITH_FEES_SELECTOR:
         abi_decoded = abi_decode(
@@ -50,7 +59,7 @@ def decode_add_transaction_data(encoded_data):
     }
 
 
-def _format_fee_aware_add_transaction_data(params):
+def _format_fee_aware_add_transaction_data(params: tuple[Any, ...]) -> dict[str, Any]:
     encoded_tx_data_bytes = params[8]
     encoded_tx_data = Web3.to_hex(encoded_tx_data_bytes)
     decoded_tx_data = decode_tx_data(encoded_tx_data_bytes)
@@ -73,7 +82,7 @@ def _format_fee_aware_add_transaction_data(params):
     }
 
 
-def decode_tx_data(encoded_data_bytes: bytes):
+def decode_tx_data(encoded_data_bytes: bytes) -> dict[str, Any] | None:
     try:
         deserialized_data = rlp.decode(encoded_data_bytes)
         if len(deserialized_data) == 3:
@@ -95,7 +104,7 @@ def decode_tx_data(encoded_data_bytes: bytes):
         return None
 
 
-def decode_tx_data_call(encoded_data_bytes: bytes):
+def decode_tx_data_call(encoded_data_bytes: bytes) -> dict[str, Any] | None:
     deserialized_data = rlp.decode(encoded_data_bytes)
     if len(deserialized_data) != 2:
         logger.warning(
@@ -105,15 +114,14 @@ def decode_tx_data_call(encoded_data_bytes: bytes):
         )
         return None
     call_data = calldata.decode(deserialized_data[0]) if deserialized_data[0] else None
-    decoded_data = {
+    return {
         "call_data": call_data,
         "leader_only": deserialized_data[1] == b"\x01",
         "type": "call",
     }
-    return decoded_data
 
 
-def decode_tx_data_deploy(encoded_data_bytes: bytes):
+def decode_tx_data_deploy(encoded_data_bytes: bytes) -> dict[str, Any] | None:
     deserialized_data = rlp.decode(encoded_data_bytes)
     if len(deserialized_data) != 3:
         logger.warning(
@@ -125,10 +133,9 @@ def decode_tx_data_deploy(encoded_data_bytes: bytes):
     constructor_args = (
         calldata.decode(deserialized_data[1]) if deserialized_data[1] else None
     )
-    decoded_data = {
+    return {
         "code": Web3.to_hex(deserialized_data[0]),
         "constructor_args": constructor_args,
         "leader_only": deserialized_data[2] == b"\x01",
         "type": "deploy",
     }
-    return decoded_data

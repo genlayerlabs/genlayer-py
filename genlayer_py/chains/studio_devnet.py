@@ -20,8 +20,8 @@ studio_devnet: GenLayerChain = GenLayerChain(
         }
     },
     testnet=True,
-    consensus_main_contract=dict(CONSENSUS_MAIN_CONTRACT),
-    consensus_data_contract=dict(CONSENSUS_DATA_CONTRACT),
+    consensus_main_contract=CONSENSUS_MAIN_CONTRACT.copy(),
+    consensus_data_contract=CONSENSUS_DATA_CONTRACT.copy(),
     fee_manager_contract=None,
     rounds_storage_contract=None,
     appeals_contract=None,

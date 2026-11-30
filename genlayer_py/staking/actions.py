@@ -9,11 +9,12 @@ wallet contract — not the operator EOA — per the on-chain sender check.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Union
+from typing import TYPE_CHECKING, Any
 
 from eth_account.signers.local import LocalAccount
 from eth_typing import Address, ChecksumAddress
 from hexbytes import HexBytes
+from web3.types import TxParams, Wei
 
 from genlayer_py.consensus.abi import ADDRESS_MANAGER_ABI
 from genlayer_py.exceptions import GenLayerError
@@ -28,7 +29,7 @@ if TYPE_CHECKING:
     from genlayer_py.client import GenLayerClient
 
 
-AddressLike = Union[Address, ChecksumAddress, str]
+AddressLike = Address | ChecksumAddress | str
 
 ZERO_ADDRESS = "0x0000000000000000000000000000000000000000"
 
@@ -67,10 +68,11 @@ def _sender(self: GenLayerClient, account: LocalAccount | None) -> LocalAccount:
 def _send(
     self: GenLayerClient,
     account: LocalAccount,
-    tx: dict,
+    tx: TxParams,
 ) -> HexBytes:
     """Sign and broadcast a prepared transaction dict."""
-    signed = account.sign_transaction(tx)
+    # eth_account types the dict narrower than web3's TxParams
+    signed = account.sign_transaction(tx)  # pyright: ignore[reportArgumentType]
     return self.w3.eth.send_raw_transaction(signed.raw_transaction)
 
 
@@ -81,12 +83,12 @@ def _build(
     data: bytes,
     value: int = 0,
     gas: int | None = None,
-) -> dict:
-    tx = {
+) -> TxParams:
+    tx: TxParams = {
         "from": account.address,
         "to": to,
         "data": data,
-        "value": value,
+        "value": Wei(value),
         "nonce": self.w3.eth.get_transaction_count(account.address),
         "chainId": self.chain.id,
     }
@@ -146,7 +148,7 @@ def is_validator(self: GenLayerClient, address: AddressLike) -> bool:
     )
 
 
-def get_validator_info(self: GenLayerClient, validator: AddressLike) -> dict:
+def get_validator_info(self: GenLayerClient, validator: AddressLike) -> tuple[Any, ...]:
     """Returns the raw validatorView struct for a validator wallet."""
     return (
         _staking(self)
@@ -157,8 +159,7 @@ def get_validator_info(self: GenLayerClient, validator: AddressLike) -> dict:
 
 def get_stake_info(
     self: GenLayerClient, delegator: AddressLike, validator: AddressLike
-) -> tuple:
-    """Returns (shares, stake) for a delegator on a specific validator."""
+) -> int:
     return (
         _staking(self)
         .functions.stakeOf(
@@ -396,7 +397,9 @@ def cancel_operator_transfer(
     return _send(self, sender, tx)
 
 
-def get_pending_operator(self: GenLayerClient, validator: AddressLike) -> dict:
+def get_pending_operator(
+    self: GenLayerClient, validator: AddressLike
+) -> dict[str, Any]:
     """Pending operator and when its transfer was initiated (0 when none)."""
     wallet = _wallet(self, validator)
     operator, initiated_at = wallet.functions.getPendingOperator().call()

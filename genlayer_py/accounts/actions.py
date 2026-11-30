@@ -11,6 +11,7 @@ from web3.types import ENS, BlockIdentifier, Nonce
 
 from genlayer_py.chains.utils import is_studio_chain
 from genlayer_py.exceptions import GenLayerError
+from genlayer_py.provider.provider import rpc_result
 
 if TYPE_CHECKING:
     from genlayer_py.client import GenLayerClient
@@ -26,9 +27,9 @@ def fund_account(
             method="sim_fundAccount",
             params=[address, amount],
         )
-        return HexBytes(response["result"])
+        return HexBytes(rpc_result(response))
     except Exception as e:
-        raise GenLayerError(str(e))
+        raise GenLayerError(str(e)) from e
 
 
 def get_current_nonce(
@@ -36,12 +37,14 @@ def get_current_nonce(
     address: Address | ChecksumAddress | ENS | None = None,
     block_identifier: BlockIdentifier | None = None,
 ) -> Nonce:
-    if address is None and self.account is None:
-        raise GenLayerError("No address provided and no account is connected")
-    address_to_use = address or self.account.address
+    """Defaults to the connected account and the ``pending`` block."""
+    if address is None:
+        if self.local_account is None:
+            raise GenLayerError("No address provided and no account is connected")
+        address = self.local_account.address
     # Include locally pending transactions by default so consecutive
     # submissions do not reuse the same nonce before the first is mined.
     resolved_block_identifier = (
         "pending" if block_identifier is None else block_identifier
     )
-    return self.get_transaction_count(address_to_use, resolved_block_identifier)
+    return self.get_transaction_count(address, resolved_block_identifier)

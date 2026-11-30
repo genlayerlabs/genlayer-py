@@ -1,3 +1,7 @@
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
 from .fees import (
     CALL_KEY_DEPLOY,
     CALL_KEY_UNNAMED,
@@ -18,8 +22,12 @@ from .fees import (
     extract_studio_fee_policy,
 )
 
+if TYPE_CHECKING:
+    from genlayer_py.types import GenLayerTransaction
 
-def is_successful(transaction):
+
+def is_successful(transaction: GenLayerTransaction) -> bool:
+    """Accepted, or finalized without a failed outcome, and executed to a return."""
     from .actions import is_successful as _is_successful
 
     return _is_successful(transaction)

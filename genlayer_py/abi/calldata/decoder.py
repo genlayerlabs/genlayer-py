@@ -12,14 +12,14 @@ class DecodingError(GenLayerError, ValueError):
 
 
 type Decoded = (
-    None
-    | int
+    int
     | CalldataAddress
     | bool
     | str
     | bytes
     | list[Decoded]
     | dict[str, Decoded]
+    | None
 )
 """
 Type that represents what type is coerced to after ``decode . encode``
@@ -102,11 +102,8 @@ def decode(
             for _i in range(code):
                 le = read_uleb128()
                 key = fetch_str(le)
-                if prev is not None:
-                    if prev >= key:
-                        raise DecodingError(
-                            f"unordered calldata keys: `{prev}` >= `{key}`"
-                        )
+                if prev is not None and prev >= key:
+                    raise DecodingError(f"unordered calldata keys: `{prev}` >= `{key}`")
                 prev = key
                 if key in ret_dict:
                     raise DecodingError(f"duplicate calldata map key `{key}`")

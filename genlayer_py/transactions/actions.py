@@ -19,6 +19,7 @@ from genlayer_py.consensus.abi import (
 )
 from genlayer_py.exceptions import GenLayerError
 from genlayer_py.logging import logger
+from genlayer_py.provider.provider import rpc_result
 from genlayer_py.types import (
     EXECUTION_RESULT_NUMBER_TO_NAME,
     ExecutionResult,
@@ -174,7 +175,7 @@ def _wait_for_transaction(
         f"Last observed lifecycle state: '{last_state or '<unknown>'}'. "
         f"This may indicate the transaction is still processing, or the network is experiencing delays. "
         f"Consider increasing 'retries' or 'interval' parameters.\n"
-        f"Transaction object simplified: {json.dumps(_simplify_transaction_receipt(transaction), indent=2, default=str)}"
+        f"Transaction object simplified: {json.dumps(_simplify_transaction_receipt(transaction) if transaction is not None else None, indent=2, default=str)}"
     )
 
 
@@ -239,6 +240,15 @@ def wait_for_transaction_receipt(
 
 def _call_at_block(contract_function, block_number: int):
     return contract_function.call(block_identifier=block_number)
+
+
+def _consensus_data_contract(self: GenLayerClient):
+    contract = self.chain.consensus_data_contract
+    if contract is None:
+        raise GenLayerError("consensus_data_contract not configured for this chain")
+    return self.w3.eth.contract(
+        address=Web3.to_checksum_address(contract["address"]), abi=contract["abi"]
+    )
 
 
 def _address_manager(
@@ -608,7 +618,8 @@ def _studio_transaction_lifecycle_fallback(
         status_code = int(PROTOCOL_TRANSACTION_STATUS_NAME_TO_NUMBER[status_name])
     except Exception as exc:
         if isinstance(cause, BaseException):
-            raise cause
+            # Re-raise the original RPC error with its own cause intact
+            raise cause  # noqa: B904
         raise GenLayerError(
             "gen_getTransactionLifecycle is unavailable and Studio did not return "
             "a readable stored transaction status"
@@ -668,10 +679,7 @@ def get_transaction_lifecycle(
             raise GenLayerError(f"gen_getTransactionLifecycle failed: {error}")
         return _decode_rpc_transaction_lifecycle(response.get("result"))
 
-    consensus_data_contract = self.w3.eth.contract(
-        address=self.chain.consensus_data_contract["address"],
-        abi=self.chain.consensus_data_contract["abi"],
-    )
+    consensus_data_contract = _consensus_data_contract(self)
     block_number = self.w3.eth.block_number
     return _read_transaction_lifecycle(
         consensus_data_contract,
@@ -686,9 +694,11 @@ def get_transaction(
     transaction_hash: _Hash32,
 ) -> GenLayerTransaction:
     if is_studio_chain(self.chain):
-        transaction = self.provider.make_request(
-            method="eth_getTransactionByHash", params=[transaction_hash]
-        )["result"]
+        transaction = rpc_result(
+            self.provider.make_request(
+                method="eth_getTransactionByHash", params=[transaction_hash]
+            )
+        )
         protocol_status = (
             ProtocolTransactionStatus.PENDING
             if transaction["status"] == "ACTIVATED"
@@ -707,10 +717,7 @@ def get_transaction(
         return _decode_localnet_transaction(transaction)
     # Decode one fixed-block train snapshot. The light record and split array
     # reads avoid the oversized aggregate getTransactionAllData response.
-    consensus_data_contract = self.w3.eth.contract(
-        address=self.chain.consensus_data_contract["address"],
-        abi=self.chain.consensus_data_contract["abi"],
-    )
+    consensus_data_contract = _consensus_data_contract(self)
     block_number = self.w3.eth.block_number
     (
         tx_data,
@@ -747,11 +754,21 @@ def get_transaction(
 def _decode_triggered_txs(
     self: GenLayerClient, tx: GenLayerTransaction
 ) -> list[HexStr]:
-    lifecycle = tx["lifecycle"]
+    lifecycle = tx.get("lifecycle")
+    if lifecycle is None:
+        raise GenLayerError("Transaction has no lifecycle")
     state = lifecycle["state"]
     accepted = state == "decided" and lifecycle.get("outcome") == "accepted"
     if not accepted and state != "finalized":
         return []
+
+    block_range = tx.get("read_state_block_range")
+    tx_id = tx.get("tx_id")
+    if block_range is None or tx_id is None:
+        raise GenLayerError("Transaction has no read_state_block_range or tx_id")
+    consensus_main = self.chain.consensus_main_contract
+    if consensus_main is None:
+        raise GenLayerError("consensus_main_contract not configured for this chain")
 
     # hexbytes>=1 drops the 0x prefix from .hex(); geth-style RPCs reject that.
     event_hashes_by_status = {
@@ -766,7 +783,7 @@ def _decode_triggered_txs(
     ) -> list[HexStr]:
         """Helper function to process events for a given status."""
         event_signature_hash = event_hashes_by_status[event_status]
-        from_block = int(tx["read_state_block_range"]["proposal_block"])
+        from_block = int(block_range["proposal_block"])
         max_range = 10000
         latest_block = self.w3.eth.block_number
         to_block = min(from_block + max_range, latest_block)
@@ -774,8 +791,8 @@ def _decode_triggered_txs(
             {
                 "fromBlock": from_block,
                 "toBlock": to_block,
-                "address": self.chain.consensus_main_contract["address"],
-                "topics": [event_signature_hash, tx["tx_id"]],
+                "address": Web3.to_checksum_address(consensus_main["address"]),
+                "topics": [event_signature_hash, tx_id],
             }
         )
         if not logs:
@@ -784,9 +801,7 @@ def _decode_triggered_txs(
         tx_hash = self.w3.to_hex(logs[0]["transactionHash"])
         tx_receipt = self.w3.eth.wait_for_transaction_receipt(tx_hash)
 
-        consensus_main_contract = self.w3.eth.contract(
-            abi=self.chain.consensus_main_contract["abi"]
-        )
+        consensus_main_contract = self.w3.eth.contract(abi=consensus_main["abi"])
         event = consensus_main_contract.get_event_by_name("InternalMessageProcessed")
         events = event.process_receipt(tx_receipt, DISCARD)
 
@@ -959,11 +974,12 @@ def _simplify_transaction_receipt(tx: GenLayerTransaction) -> GenLayerTransactio
 
 
 def _decode_localnet_transaction(tx: GenLayerTransaction) -> GenLayerTransaction:
-    if "data" not in tx or tx["data"] is None:
+    data = tx.get("data")
+    if data is None:
         return tx
 
     try:
-        leader_receipt = tx.get("consensus_data", {}).get("leader_receipt")
+        leader_receipt = (tx.get("consensus_data") or {}).get("leader_receipt")
         if leader_receipt is not None:
             receipts = (
                 leader_receipt if isinstance(leader_receipt, list) else [leader_receipt]
@@ -990,10 +1006,10 @@ def _decode_localnet_transaction(tx: GenLayerTransaction) -> GenLayerTransaction
                             decoded_outputs[key] = value
                     receipt["eq_outputs"] = decoded_outputs
 
-        if "calldata" in tx.get("data", {}):
-            tx["data"]["calldata"] = {
-                "base64": tx["data"]["calldata"],
-                **calldata_to_user_friendly_json(b64_to_array(tx["data"]["calldata"])),
+        if "calldata" in data:
+            data["calldata"] = {
+                "base64": data["calldata"],
+                **calldata_to_user_friendly_json(b64_to_array(data["calldata"])),
             }
 
     except Exception as e:

@@ -1,6 +1,6 @@
 import time
 
-from eth_abi import encode as abi_encode
+from eth_abi.abi import encode as abi_encode
 from eth_typing import HexStr
 from web3 import Web3
 
@@ -30,7 +30,11 @@ def encode_add_transaction_data(
     salt_nonce: int = 0,
     fees: TransactionFeeOptions | None = None,
     fee_aware: bool = False,
-):
+) -> HexStr:
+    """Uses the fee-aware shape when ``fee_aware``, ``user_value`` or ``fees`` need it.
+
+    In that shape ``valid_until=0`` means one hour from now.
+    """
     w3 = Web3()
     transaction_fees = normalize_transaction_fees(fees)
 
@@ -64,8 +68,7 @@ def encode_add_transaction_data(
         LEGACY_ADD_TRANSACTION_ARGUMENT_TYPES,
         add_transaction_args,
     )
-    encoded_data = "0x" + LEGACY_ADD_TRANSACTION_SELECTOR + params.hex()
-    return encoded_data
+    return HexStr("0x" + LEGACY_ADD_TRANSACTION_SELECTOR + params.hex())
 
 
 def encode_tx_data_call(
@@ -73,15 +76,14 @@ def encode_tx_data_call(
     leader_only: bool,
     args: list[CalldataEncodable] | None = None,
     kwargs: dict[str, CalldataEncodable] | None = None,
-):
+) -> HexStr:
     data = [
         calldata.encode(
             make_calldata_object(method=function_name, args=args, kwargs=kwargs)
         ),
         leader_only,
     ]
-    tx_data = serialize(data)
-    return tx_data
+    return serialize(data)
 
 
 def encode_tx_data_deploy(
@@ -89,11 +91,10 @@ def encode_tx_data_deploy(
     leader_only: bool,
     args: list[CalldataEncodable] | None = None,
     kwargs: dict[str, CalldataEncodable] | None = None,
-):
+) -> HexStr:
     data = [
         code,
         calldata.encode(make_calldata_object(method=None, args=args, kwargs=kwargs)),
         leader_only,
     ]
-    tx_data = serialize(data)
-    return tx_data
+    return serialize(data)

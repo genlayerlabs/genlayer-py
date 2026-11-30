@@ -30,7 +30,7 @@ def result_to_user_friendly_json(cd64: str) -> dict[str, Any]:
 
     code = RESULT_CODES.get(raw[0])
     status: str
-    payload: str | None = None
+    payload: str | dict[str, Any] | None = None
 
     if code is None:
         status = "<unknown>"

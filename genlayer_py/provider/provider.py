@@ -8,6 +8,13 @@ from web3.types import RPCEndpoint, RPCResponse
 from genlayer_py.exceptions import GenLayerError
 
 
+def rpc_result(response: RPCResponse) -> Any:
+    """Raises ``GenLayerError`` if a successful response carries no ``result``."""
+    if "result" not in response:
+        raise GenLayerError("RPC response has no result")
+    return response["result"]
+
+
 class GenLayerProvider(BaseProvider):
     """
     A Web3 provider implementation for interacting with GenLayer RPC endpoints, handling JSON-RPC requests and responses.
@@ -53,7 +60,7 @@ class GenLayerProvider(BaseProvider):
         self._raise_on_error(resp, method)
         return resp
 
-    def _raise_on_error(self, resp: dict, ctx: str) -> None:
+    def _raise_on_error(self, resp: dict[str, Any], ctx: str) -> None:
         if resp.get("error"):
             err = resp.get("error", {})
             raise GenLayerError(

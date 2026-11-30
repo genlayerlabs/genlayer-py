@@ -6,7 +6,6 @@ from typing import (
     Literal,
     NotRequired,
     TypedDict,
-    Union,
 )
 
 import rlp
@@ -121,12 +120,12 @@ class CanceledTransactionLifecycle(TypedDict):
     state: Literal["canceled"]
 
 
-TransactionLifecycle = Union[
-    ProcessingTransactionLifecycle,
-    DecidedTransactionLifecycle,
-    FinalizedTransactionLifecycle,
-    CanceledTransactionLifecycle,
-]
+TransactionLifecycle = (
+    ProcessingTransactionLifecycle
+    | DecidedTransactionLifecycle
+    | FinalizedTransactionLifecycle
+    | CanceledTransactionLifecycle
+)
 
 
 class ProtocolTransactionLifecycle(TypedDict):
@@ -391,8 +390,8 @@ class GenLayerTransaction(TypedDict, total=False):
     random_seed: HexStr | None
 
     # result: testnet
-    result: int | None
-    result_name: TransactionResult | None
+    result: int | str | None
+    result_name: str | None
 
     # tx_execution_result: testnet (from getTransactionAllData)
     tx_execution_result: int | None
@@ -401,7 +400,7 @@ class GenLayerTransaction(TypedDict, total=False):
     # data: localnet // txData: testnet
     data: dict[str, Any] | None
     tx_data: HexStr | None
-    tx_data_decoded: dict[str, Any] | None
+    tx_data_decoded: DecodedDeployData | DecodedCallData | None
 
     # The train stores only the execution hash. `tx_receipt` remains present so
     # callers can distinguish unavailable legacy bytes (`None`) explicitly.
@@ -415,7 +414,7 @@ class GenLayerTransaction(TypedDict, total=False):
     consumed_validators: list[Address] | None
 
     # queueType: testnet
-    queue_type: int | None
+    queue_type: int | str | None
 
     # queuePosition: testnet
     queue_position: str | None
@@ -444,6 +443,7 @@ class GenLayerTransaction(TypedDict, total=False):
     last_round: dict[str, Any] | None
 
     consensus_data: dict[str, Any] | None
+    triggered_transactions: list[HexStr]
     nonce: int | None
     value: int | None
     type: int | None
@@ -497,11 +497,11 @@ class GenLayerRawTransaction:
         @classmethod
         def from_light_data(
             cls,
-            tx_data: tuple,
+            tx_data: tuple[Any, ...],
             round_validators: list[Address],
             validator_votes: list[int],
-            validator_votes_hash: list[HexStr],
-            validator_result_hash: list[HexStr],
+            validator_votes_hash: list[bytes],
+            validator_result_hash: list[bytes],
         ) -> "GenLayerRawTransaction.LastRound":
             return cls(
                 round=tx_data[0],
@@ -569,11 +569,11 @@ class GenLayerRawTransaction:
     @classmethod
     def from_transaction_data_light(
         cls,
-        tx_data: tuple,
+        tx_data: tuple[Any, ...],
         round_validators: list[Address],
         validator_votes: list[int],
-        validator_votes_hash: list[HexStr],
-        validator_result_hash: list[HexStr],
+        validator_votes_hash: list[bytes],
+        validator_result_hash: list[bytes],
         consumed_validators: list[Address],
         tx_execution_result: int,
         num_of_initial_validators: int,
@@ -658,7 +658,7 @@ class GenLayerRawTransaction:
             "triggered_transactions": [],
         }
 
-    def _decode_leader_receipt(self) -> dict[str, Any]:
+    def _decode_leader_receipt(self) -> list[dict[str, Any]] | None:
         if not self.tx_receipt or self.tx_receipt == "0x" or len(self.tx_receipt) <= 2:
             return None
         try:
@@ -702,7 +702,7 @@ class GenLayerRawTransaction:
             return None
 
     def _decode_pending_transactions(
-        self, pending_transactions: list[bytes]
+        self, pending_transactions: list[list[bytes]]
     ) -> list[dict[str, Any]]:
         decoded_pending_transactions = []
         for pending_transaction in pending_transactions:
@@ -726,7 +726,7 @@ class GenLayerRawTransaction:
             )
         return decoded_pending_transactions
 
-    def _decode_eq_outputs(self, eq_outputs: list[bytes]) -> dict[int, str]:
+    def _decode_eq_outputs(self, eq_outputs: list[list[Any]]) -> dict[int, str]:
         decoded_eq_outputs = {}
         for eq_output in eq_outputs:
             key = int.from_bytes(eq_output[0], byteorder="big")
@@ -738,7 +738,7 @@ class GenLayerRawTransaction:
             return None
 
         try:
-            decoded_data = decode_tx_data(self.tx_data)
+            decoded_data = decode_tx_data(Web3.to_bytes(hexstr=self.tx_data))
             if decoded_data is None:
                 return None
             if decoded_data["type"] == "deploy":

@@ -1,16 +1,16 @@
 from genlayer_py.consensus.abi import CONSENSUS_DATA_ABI, CONSENSUS_MAIN_ABI
-from genlayer_py.types import GenLayerChain, NativeCurrency
+from genlayer_py.types import ContractInfo, GenLayerChain, NativeCurrency
 
 SIMULATOR_JSON_RPC_URL = "https://studio.genlayer.com/api"
 EXPLORER_URL = "https://genlayer-explorer.vercel.app"
 
-CONSENSUS_MAIN_CONTRACT = {
+CONSENSUS_MAIN_CONTRACT: ContractInfo = {
     "address": "0xb7278A61aa25c888815aFC32Ad3cC52fF24fE575",
     "abi": CONSENSUS_MAIN_ABI,
     "bytecode": "",
 }
 
-CONSENSUS_DATA_CONTRACT = {
+CONSENSUS_DATA_CONTRACT: ContractInfo = {
     "address": "0x88B0F18613Db92Bf970FfE264E02496e20a74D16",
     "abi": CONSENSUS_DATA_ABI,
     "bytecode": "",

@@ -7,11 +7,12 @@ discovery methods operate on a VestingFactory contract address.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Union
+from typing import TYPE_CHECKING, Any
 
 from eth_account.signers.local import LocalAccount
 from eth_typing import Address, ChecksumAddress
 from hexbytes import HexBytes
+from web3.types import TxParams, Wei
 
 from genlayer_py.exceptions import GenLayerError
 from genlayer_py.vesting.abi import VESTING_ABI
@@ -20,8 +21,8 @@ if TYPE_CHECKING:
     from genlayer_py.client import GenLayerClient
 
 
-AddressLike = Union[Address, ChecksumAddress, str]
-ExtraCidLike = Union[str, bytes, bytearray, HexBytes]
+AddressLike = Address | ChecksumAddress | str
+ExtraCidLike = str | bytes | bytearray | HexBytes
 
 
 def _vesting_address(
@@ -63,10 +64,11 @@ def _sender(self: GenLayerClient, account: LocalAccount | None) -> LocalAccount:
 def _send(
     self: GenLayerClient,
     account: LocalAccount,
-    tx: dict,
+    tx: TxParams,
 ) -> HexBytes:
     """Sign and broadcast a prepared transaction dict."""
-    signed = account.sign_transaction(tx)
+    # eth_account types the dict narrower than web3's TxParams
+    signed = account.sign_transaction(tx)  # pyright: ignore[reportArgumentType]
     return self.w3.eth.send_raw_transaction(signed.raw_transaction)
 
 
@@ -77,12 +79,12 @@ def _build(
     data: bytes,
     value: int = 0,
     gas: int | None = None,
-) -> dict:
-    tx = {
+) -> TxParams:
+    tx: TxParams = {
         "from": account.address,
         "to": to,
         "data": data,
-        "value": value,
+        "value": Wei(value),
         "nonce": self.w3.eth.get_transaction_count(account.address),
         "chainId": self.chain.id,
     }
@@ -113,7 +115,7 @@ def withdrawable_amount(
 
 def get_vesting_schedule(
     self: GenLayerClient, vesting_contract_address: AddressLike
-) -> dict:
+) -> dict[str, Any]:
     contract = _vesting(self, vesting_contract_address)
     return {
         "name": contract.functions.name().call(),
@@ -134,7 +136,7 @@ def get_vesting_schedule(
 
 def get_vesting_state(
     self: GenLayerClient, vesting_contract_address: AddressLike
-) -> dict:
+) -> dict[str, Any]:
     contract = _vesting(self, vesting_contract_address)
     return {
         "manual_unlocked": contract.functions.manualUnlocked().call(),
@@ -158,7 +160,7 @@ def get_vesting_stake_info(
     self: GenLayerClient,
     vesting_contract_address: AddressLike,
     validator: AddressLike,
-) -> dict:
+) -> dict[str, Any]:
     contract = _vesting(self, vesting_contract_address)
     validator_address = self.w3.to_checksum_address(validator)
     return {

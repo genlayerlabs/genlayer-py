@@ -1,1 +1,1 @@
-from .provider import GenLayerProvider
+from .provider import GenLayerProvider as GenLayerProvider

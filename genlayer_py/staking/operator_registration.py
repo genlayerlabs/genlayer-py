@@ -117,9 +117,9 @@ def verify_operator_registration(
     context: OperatorRegistrationContext,
 ) -> bool:
     """Checks key identity and the exact registrar/owner/chain binding."""
-    if operator_address_from_public_key(registration.operator_pub_key) != to_checksum_address(
-        registration.operator
-    ):
+    if operator_address_from_public_key(
+        registration.operator_pub_key
+    ) != to_checksum_address(registration.operator):
         return False
 
     message = encode_defunct(

@@ -180,7 +180,7 @@ def test_method_key_is_empty_string_binary_prefix():
     decoded_data = decode_add_transaction_data(encoded_data)
     call_data = decoded_data["tx_data"]["decoded"]["call_data"]
     assert "" in call_data and call_data[""] == "my_method"
-    assert 'method' not in call_data
+    assert "method" not in call_data
 
     raw = calldata.encode(call_data)
     assert b"my_method" in raw and raw.index(b"my_method") < raw.index(b"args")

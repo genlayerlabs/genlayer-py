@@ -15,6 +15,9 @@ jobs:
     strategy:
       matrix:
         python-version: [3.12, 3.13]
+    env:
+      # Overrides .python-version for the whole job, uv run included
+      UV_PYTHON: ${{ matrix.python-version }}
 
     steps:
       - name: Setup | Checkout Repository
@@ -34,3 +37,41 @@ jobs:
 
       - name: Action | Run Unit Tests
         run: uv run pytest tests/unit --disable-warnings -v -m "not testnet"
+
+  pre-commit:
+    name: Pre-commit
+    runs-on: ubuntu-latest
+    steps:
+      - name: Setup | Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup | Install uv
+        uses: astral-sh/setup-uv@v5
+
+      - name: Setup | Cache Hook Environments
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pre-commit
+          key: pre-commit-${{ runner.os }}-${{ hashFiles('.pre-commit-config.yaml', 'uv.lock') }}
+
+      - name: Setup | Install Dependencies
+        run: uv sync --locked --group dev
+
+      - name: Check | Run Pre-commit Hooks
+        run: uv run --locked pre-commit run --all-files --show-diff-on-failure
+
+  validate-end:
+    name: validate-end
+    needs: [run-unit-tests, pre-commit]
+    # Runs even when a dependency fails, since a skipped required check counts as passed
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check | All Required Jobs Succeeded
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Results: ${RESULTS}"
+          for result in ${RESULTS}; do
+            [[ "${result}" == "success" ]] || exit 1
+          done

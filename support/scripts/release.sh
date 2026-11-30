@@ -6,14 +6,14 @@
 # to create release commits and tags.
 #
 # Release candidate, one step on vX.Y-dev:
-#   scripts/release.sh <X.Y.Z-rc.N>
+#   support/scripts/release.sh <X.Y.Z-rc.N>
 #     Release commit and tag, both pushed to vX.Y-dev.
 #
 # Final, two steps:
-#   scripts/release.sh <X.Y.Z>              (on vX.Y-dev)
+#   support/scripts/release.sh <X.Y.Z>              (on vX.Y-dev)
 #     Release commit pushed to vX.Y-dev, no tag. It becomes the head of
 #     the promotion PR vX.Y-dev -> vX.Y, so E2E Tests runs on it.
-#   scripts/release.sh --promote <X.Y.Z>    (any checkout with this script)
+#   support/scripts/release.sh --promote <X.Y.Z>    (any checkout with this script)
 #     Fast-forwards vX.Y to that commit with a plain push, then tags it.
 #     If an earlier run moved vX.Y but did not push the tag, it only tags.
 #
@@ -22,8 +22,8 @@
 # reach vX.Y. That is why finals are no longer bumped on the stable branch.
 #
 # Keywords instead of a version:
-#   scripts/release.sh patch|minor|major           release candidate of that bump
-#   scripts/release.sh --final patch|minor|major   final of that bump (step 1)
+#   support/scripts/release.sh patch|minor|major           release candidate of that bump
+#   support/scripts/release.sh --final patch|minor|major   final of that bump (step 1)
 #
 # Options (accepted before or after the version):
 #   --dry-run       Run every check and print the plan; change nothing.
@@ -109,7 +109,7 @@ if ! command -v gh >/dev/null 2>&1; then
 fi
 
 helper() {
-  python3 scripts/release_version.py "$@"
+  python3 support/scripts/release_version.py "$@"
 }
 
 package_version_at() {
@@ -173,7 +173,7 @@ require_green_e2e() {
 $E2E_CHECK on $sha is '$state' (not success).
 
 Open the promotion PR $dev -> $stable if there is none, run E2E on it
-(comment /run-e2e all) and wait for the check to pass on this commit.
+(comment /run-e2e) and wait for the check to pass on this commit.
 EOF
     exit 1
   fi
@@ -228,7 +228,7 @@ EOF
 The head of $dev is not the release commit of $version:
   $dev_sha $(git log -1 --format=%s "$dev_sha")
 
-Run 'scripts/release.sh $version' on $dev first. If commits landed after
+Run 'support/scripts/release.sh $version' on $dev first. If commits landed after
 the release commit, revert it, then cut it again so the changelog and the
 tested commit include them.
 EOF
@@ -262,8 +262,8 @@ EOF
 v$previous_final, the newest final of an earlier line, is not in the history
 of the release commit of $version ($sha).
 Revert that commit on $dev, merge $previous_stable into $dev, run
-'scripts/release.sh $version' again and let the checks run on the new head
-(see "Starting a new line" in docs/BRANCHING.md).
+'support/scripts/release.sh $version' again and let the checks run on the new head
+(see docs/contributing/howto/releasing/new-line.md).
 EOF
           exit 1
         fi
@@ -329,9 +329,9 @@ Refusing to release from '$branch'.
 
 Release commits are made on the dev branch of the line (v0.19-dev for
 v0.19.x): release candidates are tagged there, and finals are promoted
-to the stable branch with 'scripts/release.sh --promote <X.Y.Z>'.
+to the stable branch with 'support/scripts/release.sh --promote <X.Y.Z>'.
 A line without a dev branch needs one first (create vX.Y-dev from vX.Y).
-See docs/BRANCHING.md.
+See docs/contributing/explanation/release-trains.md.
 EOF
   exit 1
 fi
@@ -398,7 +398,7 @@ if [ "$(helper is-prerelease "$current_version")" = "false" ]; then
     cat >&2 <<EOF
 pyproject.toml is at $current_version, which has no tag on origin: $branch
 carries an unpublished final release commit. Finish it with
-'scripts/release.sh --promote $current_version'. If it must not ship and the
+'support/scripts/release.sh --promote $current_version'. If it must not ship and the
 stable branch has not moved to it, revert that commit and run this again.
 EOF
     exit 1
@@ -417,15 +417,15 @@ if [ -n "$previous_final" ] &&
     cat >&2 <<EOF
 v$previous_final, the newest final of an earlier line, is not in the history
 of $branch. The first final of this line ($line_base) is derived from it:
-merge that line's stable branch into $branch first (see "Starting a new
-line" in docs/BRANCHING.md).
+merge that line's stable branch into $branch first (see
+docs/contributing/howto/releasing/new-line.md).
 EOF
     exit 1
   fi
   cat >&2 <<EOF
 Warning: v$previous_final, the newest final of an earlier line, is not in the
 history of $branch. Merge that line's stable branch into $branch before the
-final $line_base (see "Starting a new line" in docs/BRANCHING.md).
+final $line_base (see docs/contributing/howto/releasing/new-line.md).
 EOF
 fi
 
@@ -536,7 +536,8 @@ EOF
 elif [ "$kind" = "final" ]; then
   cat >&2 <<EOF
 $stable does not exist on origin. The promotion PR needs it as its base:
-create it from a commit that is already in $branch (see docs/BRANCHING.md).
+create it from a commit that is already in $branch (see
+docs/contributing/howto/releasing/new-line.md).
 EOF
   exit 1
 fi
@@ -624,9 +625,9 @@ Next:
   1. Hold every merge into $branch until step 3 is done: a commit landing
      after this one forces a new release commit and a new E2E run.
   2. Open the promotion PR $branch -> $stable (or reuse the open one) and
-     run E2E on it: comment /run-e2e all.
+     run E2E on it: comment /run-e2e.
   3. When Tests and $E2E_CHECK are green on $release_sha:
-       scripts/release.sh --promote $next_version
+       support/scripts/release.sh --promote $next_version
 
 Nothing else may merge that PR: no merge button, no auto-merge, no /merge
 or /merge-train comment, no Legatus self-merge. --promote fast-forwards

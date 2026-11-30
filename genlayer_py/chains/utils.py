@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from genlayer_py.types import GenLayerChain
 
-
 STUDIO_CHAIN_IDS = frozenset({61127, 61997, 61999})
 
 

@@ -197,9 +197,7 @@ def encode[T](
         elif isinstance(b, collections.abc.Mapping):
             impl_dict(b)
         else:
-            raise EncodingError(
-                f"not calldata encodable {b!r}: {type(b).__qualname__}"
-            )
+            raise EncodingError(f"not calldata encodable {b!r}: {type(b).__qualname__}")
 
     impl(x)
     return bytes(mem)

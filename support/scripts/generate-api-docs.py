@@ -9,7 +9,7 @@ import sys
 from typing import get_type_hints
 
 # Add project root to path
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
 
 
 def clean_readme(content):
@@ -106,7 +106,9 @@ def main():
         VoteType,
     )
 
-    output_dir = os.path.join(os.path.dirname(__file__), "..", "docs", "api-references")
+    output_dir = os.path.join(
+        os.path.dirname(__file__), "..", "..", "docs", "api-references"
+    )
     os.makedirs(output_dir, exist_ok=True)
 
     lines = [
@@ -163,7 +165,7 @@ def main():
         f.write("\n".join(lines))
     print(f"Generated: {api_path}")
 
-    readme_path = os.path.join(os.path.dirname(__file__), "..", "README.md")
+    readme_path = os.path.join(os.path.dirname(__file__), "..", "..", "README.md")
     index_path = os.path.join(output_dir, "index.md")
     with open(readme_path, "r") as src, open(index_path, "w") as dst:
         dst.write(clean_readme(src.read()))

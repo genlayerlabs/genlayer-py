@@ -4,7 +4,6 @@ from genlayer_py import create_client, create_account
 from genlayer_py.chains import localnet
 from genlayer_py.assertions import tx_execution_succeeded
 
-
 CONTRACTS_DIR = "tests/e2e/contracts"
 
 

@@ -5,7 +5,6 @@ from .studionet import (
     CONSENSUS_MAIN_CONTRACT,
 )
 
-
 STUDIO_DEVNET_JSON_RPC_URL = "https://studio-dev.genlayer.com/api"
 STUDIO_DEVNET_EXPLORER_URL = "https://explorer-studio-dev.genlayer.com"
 

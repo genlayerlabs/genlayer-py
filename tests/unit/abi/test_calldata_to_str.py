@@ -100,9 +100,9 @@ def test_calldata_encodable():
 
 def test_unencodable():
     with pytest.raises(EncodingError):
-        to_str(3.14)
+        to_str(3.14)  # pyright: ignore[reportArgumentType] -- unencodable on purpose
 
 
 def test_unencodable_is_a_genlayer_error():
     with pytest.raises(GenLayerError):
-        to_str(3.14)
+        to_str(3.14)  # pyright: ignore[reportArgumentType] -- unencodable on purpose

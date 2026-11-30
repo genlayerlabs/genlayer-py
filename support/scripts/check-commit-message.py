@@ -70,9 +70,7 @@ def _is_emoji_char(ch: str) -> bool:
         return True
     if 0x1F300 <= cp <= 0x1FAFF:
         return True
-    if 0x2600 <= cp <= 0x27BF:
-        return True
-    return False
+    return 0x2600 <= cp <= 0x27BF
 
 
 def _split_trailing_emojis(text: str) -> tuple[str, str]:
@@ -142,7 +140,7 @@ def parse_commit(message: str) -> list[CommitPart]:
         else:
             bodies[-1].append(line)
 
-    for part, body in zip(parts, bodies):
+    for part, body in zip(parts, bodies, strict=True):
         part.body = "\n".join(body).strip()
     return parts
 

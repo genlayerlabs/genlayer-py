@@ -1,12 +1,15 @@
 """Train-only transaction reads use bounded surfaces at one block snapshot."""
 
 from types import SimpleNamespace
+from typing import cast
 from unittest.mock import Mock, call
 
 import pytest
+from eth_typing import Hash32, HexStr
 
 import genlayer_py.transactions.actions as transaction_actions
 from genlayer_py.chains import localnet, studio_devnet
+from genlayer_py.client import GenLayerClient
 from genlayer_py.consensus.abi import (
     CONSENSUS_DATA_ABI,
     CONSENSUS_DATA_ABI_V06,
@@ -28,7 +31,7 @@ from genlayer_py.types.transactions import (
     ResolutionSource,
 )
 
-TX_HASH = "0x" + "ab" * 32
+TX_HASH = HexStr("0x" + "ab" * 32)
 CONSENSUS_DATA_ADDRESS = "0x" + "11" * 20
 ADDRESS_MANAGER_ADDRESS = "0x" + "22" * 20
 BIG_ROUNDS_ADDRESS = "0x" + "33" * 20
@@ -84,7 +87,7 @@ def _light_transaction():
         "0x" + "aa" * 20,
         VALIDATORS[0],
         5,
-        bytes.fromhex("ab" * 32),
+        Hash32(bytes.fromhex("ab" * 32)),
         (10, 11, 12),
         0,
         (0, 0, 2, 2, 0, 1, 1, len(VALIDATORS)),
@@ -180,15 +183,18 @@ def _client_and_contracts():
         block_number=123,
         contract=lambda address, abi: contracts[address],
     )
-    client = SimpleNamespace(
-        chain=SimpleNamespace(
-            id=4221,
-            consensus_data_contract={
-                "address": CONSENSUS_DATA_ADDRESS,
-                "abi": [],
-            },
+    client = cast(
+        GenLayerClient,
+        SimpleNamespace(
+            chain=SimpleNamespace(
+                id=4221,
+                consensus_data_contract={
+                    "address": CONSENSUS_DATA_ADDRESS,
+                    "abi": [],
+                },
+            ),
+            w3=SimpleNamespace(eth=eth),
         ),
-        w3=SimpleNamespace(eth=eth),
     )
     return client, contracts
 
@@ -252,25 +258,28 @@ def test_get_transaction_exposes_only_stored_consumer_lifecycle(monkeypatch):
 
     result = transaction_actions.get_transaction(client, TX_HASH)
 
-    assert result["lifecycle"] == {"state": "decided", "outcome": "accepted"}
+    assert result.get("lifecycle") == {"state": "decided", "outcome": "accepted"}
     assert "status" not in result
     assert "status_name" not in result
     assert "stored_status" not in result
     assert "resolution_action" not in result
     assert "can_finalize" not in result
-    assert result["last_round"]["round_validators"] == VALIDATORS
-    assert result["last_round"]["validator_votes"] == [1, 2, 3]
-    assert result["last_round"]["validator_result_hash"] == [
+    last_round = result.get("last_round")
+    assert last_round is not None
+    assert last_round["round_validators"] == VALIDATORS
+    assert last_round["validator_votes"] == [1, 2, 3]
+    assert last_round["validator_result_hash"] == [
         "0x" + "11" * 32,
         "0x" + "12" * 32,
         "0x" + "13" * 32,
     ]
-    assert result["consumed_validators"] == CONSUMED_VALIDATORS
-    assert result["tx_execution_hash"] == "0x" + "99" * 32
+    assert result.get("consumed_validators") == CONSUMED_VALIDATORS
+    assert result.get("tx_execution_hash") == "0x" + "99" * 32
+    assert "tx_receipt" in result
     assert result["tx_receipt"] is None
-    assert result["tx_execution_result_name"] == "FINISHED_WITH_RETURN"
-    assert result["num_of_initial_validators"] == "5"
-    assert result["initial_rotations"] == "3"
+    assert result.get("tx_execution_result_name") == "FINISHED_WITH_RETURN"
+    assert result.get("num_of_initial_validators") == "5"
+    assert result.get("initial_rotations") == "3"
 
     lifecycle_calls = contracts[CONSENSUS_DATA_ADDRESS].calls
     assert not any(call[0] == "getTransactionLifecycle" for call in lifecycle_calls)
@@ -318,13 +327,16 @@ def test_studio_transaction_lifecycle_decodes_the_exact_node_rpc_schema(chain_id
             "evaluatedAt": 1_000,
         }
     }
-    client = SimpleNamespace(
-        chain=SimpleNamespace(id=chain_id),
-        provider=provider,
+    client = cast(
+        GenLayerClient,
+        SimpleNamespace(
+            chain=SimpleNamespace(id=chain_id),
+            provider=provider,
+        ),
     )
 
     result = transaction_actions.get_transaction_lifecycle(
-        client, bytes.fromhex("ab" * 32), timestamp=999
+        client, Hash32(bytes.fromhex("ab" * 32)), timestamp=999
     )
 
     assert result == {
@@ -363,9 +375,12 @@ def test_local_transaction_lifecycle_rejects_code_name_drift():
             "evaluatedAt": 1_000,
         }
     }
-    client = SimpleNamespace(
-        chain=SimpleNamespace(id=localnet.id),
-        provider=provider,
+    client = cast(
+        GenLayerClient,
+        SimpleNamespace(
+            chain=SimpleNamespace(id=localnet.id),
+            provider=provider,
+        ),
     )
 
     with pytest.raises(transaction_actions.GenLayerError, match="storedStatus"):
@@ -378,13 +393,16 @@ def test_local_transaction_lifecycle_uses_stored_status_when_rpc_is_absent():
         {"error": {"code": -32601, "message": "Method not found"}},
         {"result": {"status": "ACCEPTED"}},
     ]
-    client = SimpleNamespace(
-        chain=SimpleNamespace(id=localnet.id),
-        provider=provider,
+    client = cast(
+        GenLayerClient,
+        SimpleNamespace(
+            chain=SimpleNamespace(id=localnet.id),
+            provider=provider,
+        ),
     )
 
     result = transaction_actions.get_transaction_lifecycle(
-        client, bytes.fromhex("ab" * 32), timestamp=999
+        client, Hash32(bytes.fromhex("ab" * 32)), timestamp=999
     )
 
     assert result == {
@@ -415,9 +433,12 @@ def test_local_transaction_lifecycle_maps_activated_to_pending():
         {"error": {"code": -32601, "message": "Method not found"}},
         {"result": {"status": "ACTIVATED"}},
     ]
-    client = SimpleNamespace(
-        chain=SimpleNamespace(id=localnet.id),
-        provider=provider,
+    client = cast(
+        GenLayerClient,
+        SimpleNamespace(
+            chain=SimpleNamespace(id=localnet.id),
+            provider=provider,
+        ),
     )
 
     result = transaction_actions.get_transaction_lifecycle(client, TX_HASH)
@@ -432,9 +453,12 @@ def test_local_transaction_lifecycle_does_not_hide_real_rpc_failures():
     provider.make_request.return_value = {
         "error": {"code": -32000, "message": "execution reverted"}
     }
-    client = SimpleNamespace(
-        chain=SimpleNamespace(id=localnet.id),
-        provider=provider,
+    client = cast(
+        GenLayerClient,
+        SimpleNamespace(
+            chain=SimpleNamespace(id=localnet.id),
+            provider=provider,
+        ),
     )
 
     with pytest.raises(transaction_actions.GenLayerError, match="execution reverted"):

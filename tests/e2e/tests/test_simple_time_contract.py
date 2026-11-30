@@ -1,5 +1,6 @@
 import os
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 import pytest
 from dotenv import load_dotenv
@@ -7,6 +8,7 @@ from dotenv import load_dotenv
 from genlayer_py import create_account, create_client
 from genlayer_py.assertions import tx_execution_failed, tx_execution_succeeded
 from genlayer_py.chains import localnet
+from tests.e2e.helpers import as_dict, contract_address_at
 
 # Load environment variables from .env file
 load_dotenv()
@@ -52,7 +54,7 @@ def test_simple_time_contract(chain_config):
     )
 
     # Wait for transaction with retries if specified
-    wait_kwargs = {
+    wait_kwargs: dict[str, Any] = {
         "transaction_hash": deploy_tx_hash,
     }
     if chain_config["retries"]:
@@ -62,18 +64,20 @@ def test_simple_time_contract(chain_config):
     assert tx_execution_succeeded(deploy_receipt)
 
     # Extract contract address based on chain-specific path
-    contract_address = deploy_receipt
-    for key in chain_config["contract_address_path"]:
-        contract_address = contract_address[key]
+    contract_address = contract_address_at(
+        deploy_receipt, chain_config["contract_address_path"]
+    )
 
     # Test 1: Check initial status (10 days after start)
-    status = client.read_contract(
-        address=contract_address,
-        function_name="get_status",
+    status = as_dict(
+        client.read_contract(
+            address=contract_address,
+            function_name="get_status",
+        )
     )
-    assert status["is_active"] == False
+    assert status["is_active"] is False
     assert status["days_since_start"] == 10
-    assert status["can_activate"] == True
+    assert status["can_activate"] is True
 
     # Test 2: Try to activate before start date (simulate going back in time)
     before_start_date = now - timedelta(days=15)  # 5 days before start
@@ -101,7 +105,7 @@ def test_simple_time_contract(chain_config):
         },
     )
 
-    activate_wait_kwargs = {
+    activate_wait_kwargs: dict[str, Any] = {
         "transaction_hash": activate_tx_hash,
     }
     if chain_config["retries"]:
@@ -111,16 +115,18 @@ def test_simple_time_contract(chain_config):
     assert tx_execution_succeeded(activate_receipt)
 
     # Test 4: Verify activation and check status
-    status = client.read_contract(
-        address=contract_address,
-        function_name="get_status",
-        sim_config={
-            "genvm_datetime": activate_date.isoformat(),
-        },
+    status = as_dict(
+        client.read_contract(
+            address=contract_address,
+            function_name="get_status",
+            sim_config={
+                "genvm_datetime": activate_date.isoformat(),
+            },
+        )
     )
-    assert status["is_active"] == True
+    assert status["is_active"] is True
     assert status["days_since_start"] == 5
-    assert status["can_set_data"] == True
+    assert status["can_set_data"] is True
 
     # Test 5: Set data within valid period (within 30 days)
     set_data_date = now - timedelta(days=2)  # 8 days after start
@@ -134,7 +140,7 @@ def test_simple_time_contract(chain_config):
         },
     )
 
-    set_data_wait_kwargs = {
+    set_data_wait_kwargs: dict[str, Any] = {
         "transaction_hash": set_data_tx_hash,
     }
     if chain_config["retries"]:
@@ -144,12 +150,14 @@ def test_simple_time_contract(chain_config):
     assert tx_execution_succeeded(set_data_receipt)
 
     # Test 6: Verify data was set
-    status = client.read_contract(
-        address=contract_address,
-        function_name="get_status",
-        sim_config={
-            "genvm_datetime": set_data_date.isoformat(),
-        },
+    status = as_dict(
+        client.read_contract(
+            address=contract_address,
+            function_name="get_status",
+            sim_config={
+                "genvm_datetime": set_data_date.isoformat(),
+            },
+        )
     )
     assert status["data"] == test_data
     assert status["days_since_start"] == 8
@@ -170,13 +178,15 @@ def test_simple_time_contract(chain_config):
     assert tx_execution_failed(expired_date_receipt)
 
     # Test 8: Check status shows expired
-    status = client.read_contract(
-        address=contract_address,
-        function_name="get_status",
-        sim_config={
-            "genvm_datetime": expired_date.isoformat(),
-        },
+    status = as_dict(
+        client.read_contract(
+            address=contract_address,
+            function_name="get_status",
+            sim_config={
+                "genvm_datetime": expired_date.isoformat(),
+            },
+        )
     )
-    assert status["is_active"] == True  # Still active
-    assert status["can_set_data"] == False  # But can't set data
+    assert status["is_active"] is True  # Still active
+    assert status["can_set_data"] is False  # But can't set data
     assert status["days_since_start"] == 35

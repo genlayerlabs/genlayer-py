@@ -46,7 +46,7 @@ class LogIndexer(gl.contract.Contract):
             return None
         result = result[0]
         return {
-            "vector": list(str(x) for x in result.key),
+            "vector": [str(x) for x in result.key],
             "similarity": str(1 - result.distance),
             "id": result.value.log_id,
             "text": result.value.text,

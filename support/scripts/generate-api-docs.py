@@ -13,17 +13,16 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
 def clean_readme(content):
     lines = content.split("\n")
     lines = [
-        l
-        for l in lines
+        line
+        for line in lines
         if not re.match(
-            r"^\[!\[.*\]\(https://(img\.shields\.io|dcbadge|badge\.fury)", l
+            r"^\[!\[.*\]\(https://(img\.shields\.io|dcbadge|badge\.fury)", line
         )
     ]
     content = "\n".join(lines)
-    content = re.sub(
+    return re.sub(
         r"(## )\S*[\U0001F000-\U0001FFFF\u2600-\u27BF\u200d]+\s*", r"\1", content
     )
-    return content
 
 
 def format_type(annotation):
@@ -60,7 +59,7 @@ def generate_method_doc(name, method):
     lines.append(f"{docstring}\n")
 
     param_parts = []
-    for pname, type_str, required, default in params:
+    for pname, type_str, _required, default in params:
         display = f"{pname}: {type_str}" if type_str else pname
         display += default
         param_parts.append(display)
@@ -73,7 +72,7 @@ def generate_method_doc(name, method):
         for pname, type_str, required, default in params:
             req_str = "yes" if required else "no"
             type_display = f"`{type_str}`" if type_str else ""
-            default_display = default.lstrip(" = ") if default else ""
+            default_display = default.removeprefix(" = ")
             lines.append(
                 f"| {pname} | {type_display} | {req_str} | {default_display} |"
             )

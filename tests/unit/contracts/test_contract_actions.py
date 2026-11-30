@@ -1,18 +1,23 @@
 import dataclasses
 from types import SimpleNamespace
+from typing import cast
 from unittest.mock import Mock
 
-import eth_utils
 import pytest
-from eth_abi import decode as abi_decode
+from eth_abi.abi import decode as abi_decode
+from eth_account.signers.local import LocalAccount
+from eth_typing import HexStr
+from eth_utils.crypto import keccak
 from web3 import Web3
 
 import genlayer_py.contracts.actions as contract_actions
 from genlayer_py.chains import localnet
 from genlayer_py.chains.studio_devnet import studio_devnet
 from genlayer_py.chains.testnet_bradbury import testnet_bradbury
+from genlayer_py.client import GenLayerClient
 from genlayer_py.consensus.abi import CONSENSUS_MAIN_ABI
 from genlayer_py.exceptions import GenLayerError
+from genlayer_py.provider import GenLayerProvider
 from genlayer_py.transactions.fees import (
     ADD_TRANSACTION_WITH_FEES_ARGUMENT_TYPES,
     ADD_TRANSACTION_WITH_FEES_SELECTOR,
@@ -22,6 +27,8 @@ from genlayer_py.transactions.fees import (
     DEPLOY_CALL_KEY,
     FEES_DISTRIBUTION_ABI_TYPE,
     MESSAGE_ALLOCATION_ROOT_PARENT_INDEX,
+    FeePolicyQuote,
+    MessageFeeAllocationInput,
     MessageType,
     build_estimated_fees_distribution,
     calculate_local_round_fees,
@@ -141,9 +148,9 @@ STUDIO_CONSENSUS_MAIN_ABI = [
     },
 ]
 
-SENDER = "0x1111111111111111111111111111111111111111"
-RECIPIENT = "0x2222222222222222222222222222222222222222"
-TX_ID = "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+SENDER = Web3.to_checksum_address("0x1111111111111111111111111111111111111111")
+RECIPIENT = Web3.to_checksum_address("0x2222222222222222222222222222222222222222")
+TX_ID = HexStr("0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
 
 
 def test_encode_internal_message_fee_params_uses_consensus_tuple_shape():
@@ -191,14 +198,14 @@ def test_derive_internal_message_call_key_for_short_method_name():
 
 def test_derive_internal_message_call_key_hashes_exact_32_byte_method_name():
     method_name = "a" * 32
-    expected = bytearray(eth_utils.keccak(text=method_name))
+    expected = bytearray(keccak(text=method_name))
     expected[-1] |= 1
     assert derive_internal_message_call_key(method_name) == "0x" + bytes(expected).hex()
 
 
 def test_derive_message_call_key_constants_for_deploy_and_unnamed():
     # Wildcard is the untagged hash of empty bytes — outside the derived-key space.
-    assert eth_utils.keccak(b"") == CALL_KEY_WILDCARD
+    assert keccak(b"") == CALL_KEY_WILDCARD
     assert (
         bytes.fromhex(
             "c5d2460186f7233c927e7db2dcc703c0e500b653ca82273b7bfad8045d85a470"
@@ -254,13 +261,11 @@ def test_encode_top_up_fees_uses_consensus_tuple_shape():
         },
     )
 
-    selector = eth_utils.keccak(
-        text=f"topUpFees(bytes32,{FEES_DISTRIBUTION_ABI_TYPE})"
-    )[:4].hex()
+    selector = keccak(text=f"topUpFees(bytes32,{FEES_DISTRIBUTION_ABI_TYPE})")[:4].hex()
     assert encoded.startswith(f"0x{selector}")
     decoded_tx_id, distribution = abi_decode(
         ("bytes32", FEES_DISTRIBUTION_ABI_TYPE),
-        Web3.to_bytes(hexstr=encoded[10:]),
+        Web3.to_bytes(hexstr=HexStr(encoded[10:])),
     )
     assert decoded_tx_id == Web3.to_bytes(hexstr=TX_ID)
     assert distribution == (0, 0, 0, 500_000, 0, 30, (), 12, 24, 36)
@@ -327,7 +332,7 @@ def test_top_up_and_submit_appeal_sends_consensus_call_and_returns_tx_id(monkeyp
         distribution={"appealRounds": 1, "rotations": [0, 1]},
     )
 
-    selector = eth_utils.keccak(
+    selector = keccak(
         text=f"topUpAndSubmitAppeal(bytes32,uint256,{FEES_DISTRIBUTION_ABI_TYPE})"
     )[:4].hex()
     assert result == TX_ID
@@ -351,9 +356,11 @@ def test_encode_submit_appeal_uses_exact_decision_guarded_selector():
         expected_decision_id=42,
     )
 
-    selector = eth_utils.keccak(text="submitAppeal(bytes32,uint256)")[:4].hex()
+    selector = keccak(text="submitAppeal(bytes32,uint256)")[:4].hex()
     assert encoded.startswith(f"0x{selector}")
-    assert abi_decode(("bytes32", "uint256"), Web3.to_bytes(hexstr=encoded[10:])) == (
+    assert abi_decode(
+        ("bytes32", "uint256"), Web3.to_bytes(hexstr=HexStr(encoded[10:]))
+    ) == (
         Web3.to_bytes(hexstr=TX_ID),
         42,
     )
@@ -362,20 +369,17 @@ def test_encode_submit_appeal_uses_exact_decision_guarded_selector():
 def test_appeal_transaction_auto_resolves_latest_quote(monkeypatch):
     client = _make_client(ADD_TRANSACTION_ABI_WITH_FEES, chain_id=testnet_bradbury.id)
     captured = {}
-
-    monkeypatch.setattr(
-        contract_actions,
-        "get_appeal_quote",
-        Mock(
-            return_value={
-                "decision_id": 42,
-                "bond": 4_000,
-                "funding": 321,
-                "total": 4_321,
-                "appeal_deadline": 999,
-            }
-        ),
+    get_appeal_quote = Mock(
+        return_value={
+            "decision_id": 42,
+            "bond": 4_000,
+            "funding": 321,
+            "total": 4_321,
+            "appeal_deadline": 999,
+        }
     )
+
+    monkeypatch.setattr(contract_actions, "get_appeal_quote", get_appeal_quote)
 
     def fake_send_consensus_call(**kwargs):
         captured.update(kwargs)
@@ -393,8 +397,8 @@ def test_appeal_transaction_auto_resolves_latest_quote(monkeypatch):
     )
 
     assert result == TX_ID
-    contract_actions.get_appeal_quote.assert_called_once_with(client, TX_ID)
-    selector = eth_utils.keccak(
+    get_appeal_quote.assert_called_once_with(client, TX_ID)
+    selector = keccak(
         text=f"topUpAndSubmitAppeal(bytes32,uint256,{FEES_DISTRIBUTION_ABI_TYPE})"
     )[:4].hex()
     assert captured["encoded_data"].startswith(f"0x{selector}")
@@ -604,7 +608,7 @@ def test_appeal_transaction_on_studio_binds_the_active_decision(monkeypatch):
         value=1234,
     )
 
-    selector = eth_utils.keccak(
+    selector = keccak(
         text=f"topUpAndSubmitAppeal(bytes32,uint256,{FEES_DISTRIBUTION_ABI_TYPE})"
     )[:4].hex()
     assert result == TX_ID
@@ -644,7 +648,7 @@ def test_top_up_and_submit_appeal_on_studio_binds_the_active_decision(monkeypatc
         distribution={"appealRounds": 1, "rotations": [0, 1]},
     )
 
-    selector = eth_utils.keccak(
+    selector = keccak(
         text=f"topUpAndSubmitAppeal(bytes32,uint256,{FEES_DISTRIBUTION_ABI_TYPE})"
     )[:4].hex()
     assert result == TX_ID
@@ -738,7 +742,7 @@ def test_studio_appeals_accept_an_explicit_decision_guard(monkeypatch):
     )
 
     assert send_consensus_call.call_count == 2
-    client.provider.make_request.assert_not_called()
+    cast(Mock, client.provider.make_request).assert_not_called()
     train_read.assert_not_called()
 
 
@@ -746,7 +750,7 @@ def test_can_appeal_on_studio_uses_the_active_decision_quote():
     client = _make_studio_client()
 
     assert contract_actions.can_appeal(client, TX_ID) is True
-    client.get_transaction_lifecycle.assert_called_once_with(TX_ID)
+    cast(Mock, client.get_transaction_lifecycle).assert_called_once_with(TX_ID)
 
 
 def test_encode_submit_appeal_still_requires_a_decision_id_on_the_train_shape():
@@ -767,27 +771,32 @@ def test_send_consensus_call_signs_for_canonical_local_studio_chain():
             return {"result": TX_ID}
         raise AssertionError(f"unexpected method {method}")
 
-    client = SimpleNamespace(
-        chain=SimpleNamespace(
-            id=localnet.id,
-            consensus_main_contract={
-                "address": "0x3333333333333333333333333333333333333333",
-            },
-        ),
-        get_current_nonce=Mock(return_value=7),
-        provider=SimpleNamespace(make_request=Mock(side_effect=make_request)),
-        w3=SimpleNamespace(
-            to_hex=Mock(return_value="0xsigned"),
-            eth=SimpleNamespace(
-                wait_for_transaction_receipt=wait_for_transaction_receipt
+    client = cast(
+        GenLayerClient,
+        SimpleNamespace(
+            chain=SimpleNamespace(
+                id=localnet.id,
+                consensus_main_contract={
+                    "address": "0x3333333333333333333333333333333333333333",
+                },
+            ),
+            get_current_nonce=Mock(return_value=7),
+            provider=SimpleNamespace(make_request=Mock(side_effect=make_request)),
+            w3=SimpleNamespace(
+                to_hex=Mock(return_value="0xsigned"),
+                eth=SimpleNamespace(
+                    wait_for_transaction_receipt=wait_for_transaction_receipt
+                ),
             ),
         ),
     )
-    account = SimpleNamespace(address=SENDER, sign_transaction=sign_transaction)
+    account = cast(
+        LocalAccount, SimpleNamespace(address=SENDER, sign_transaction=sign_transaction)
+    )
 
     result = contract_actions._send_consensus_call(
         self=client,
-        encoded_data="0x1234",
+        encoded_data=HexStr("0x1234"),
         sender_account=account,
         value=1,
         operation_name="Top up fees",
@@ -824,22 +833,27 @@ def test_send_consensus_call_surfaces_studio_receipt_revert_reason(monkeypatch):
             }
         raise AssertionError(f"unexpected method {method}")
 
-    client = SimpleNamespace(
-        chain=SimpleNamespace(
-            id=localnet.id,
-            consensus_main_contract={
-                "address": "0x3333333333333333333333333333333333333333",
-            },
-        ),
-        provider=SimpleNamespace(make_request=Mock(side_effect=make_request)),
-        w3=SimpleNamespace(
-            to_hex=Mock(return_value="0xsigned"),
-            eth=SimpleNamespace(
-                wait_for_transaction_receipt=wait_for_transaction_receipt
+    client = cast(
+        GenLayerClient,
+        SimpleNamespace(
+            chain=SimpleNamespace(
+                id=localnet.id,
+                consensus_main_contract={
+                    "address": "0x3333333333333333333333333333333333333333",
+                },
+            ),
+            provider=SimpleNamespace(make_request=Mock(side_effect=make_request)),
+            w3=SimpleNamespace(
+                to_hex=Mock(return_value="0xsigned"),
+                eth=SimpleNamespace(
+                    wait_for_transaction_receipt=wait_for_transaction_receipt
+                ),
             ),
         ),
     )
-    account = SimpleNamespace(address=SENDER, sign_transaction=sign_transaction)
+    account = cast(
+        LocalAccount, SimpleNamespace(address=SENDER, sign_transaction=sign_transaction)
+    )
 
     monkeypatch.setattr(
         contract_actions,
@@ -850,7 +864,7 @@ def test_send_consensus_call_surfaces_studio_receipt_revert_reason(monkeypatch):
     with pytest.raises(GenLayerError, match="TopUpCannotExtendSchedule"):
         contract_actions._send_consensus_call(
             self=client,
-            encoded_data="0x1234",
+            encoded_data=HexStr("0x1234"),
             sender_account=account,
             value=1,
             operation_name="Top up fees",
@@ -873,24 +887,29 @@ def test_send_transaction_surfaces_studio_receipt_revert_reason(monkeypatch):
             }
         raise AssertionError(f"unexpected method {method}")
 
-    client = SimpleNamespace(
-        chain=SimpleNamespace(
-            id=localnet.id,
-            name="localnet",
-            consensus_main_contract={
-                "address": "0x3333333333333333333333333333333333333333",
-                "abi": [],
-            },
-        ),
-        provider=SimpleNamespace(make_request=Mock(side_effect=make_request)),
-        w3=SimpleNamespace(
-            to_hex=Mock(return_value="0xsigned"),
-            eth=SimpleNamespace(
-                wait_for_transaction_receipt=wait_for_transaction_receipt
+    client = cast(
+        GenLayerClient,
+        SimpleNamespace(
+            chain=SimpleNamespace(
+                id=localnet.id,
+                name="localnet",
+                consensus_main_contract={
+                    "address": "0x3333333333333333333333333333333333333333",
+                    "abi": [],
+                },
+            ),
+            provider=SimpleNamespace(make_request=Mock(side_effect=make_request)),
+            w3=SimpleNamespace(
+                to_hex=Mock(return_value="0xsigned"),
+                eth=SimpleNamespace(
+                    wait_for_transaction_receipt=wait_for_transaction_receipt
+                ),
             ),
         ),
     )
-    account = SimpleNamespace(address=SENDER, sign_transaction=sign_transaction)
+    account = cast(
+        LocalAccount, SimpleNamespace(address=SENDER, sign_transaction=sign_transaction)
+    )
 
     monkeypatch.setattr(
         contract_actions,
@@ -901,7 +920,7 @@ def test_send_transaction_surfaces_studio_receipt_revert_reason(monkeypatch):
     with pytest.raises(GenLayerError, match="InsufficientFees"):
         contract_actions._send_transaction(
             self=client,
-            encoded_data="0x1234",
+            encoded_data=HexStr("0x1234"),
             sender_account=account,
             value=1,
         )
@@ -924,11 +943,14 @@ def _make_client(add_transaction_abi, chain_id=localnet.id):
         default_consensus_max_rotations=3,
     )
     local_account = SimpleNamespace(address=SENDER)
-    return SimpleNamespace(
-        chain=chain,
-        local_account=local_account,
-        provider=Mock(),
-        w3=Web3(),
+    return cast(
+        GenLayerClient,
+        SimpleNamespace(
+            chain=chain,
+            local_account=local_account,
+            provider=Mock(),
+            w3=Web3(),
+        ),
     )
 
 
@@ -974,9 +996,11 @@ class _FakeEth:
         return self._gas_price
 
 
-def _make_fee_policy_client(values, gas_price=0):
+def _make_fee_policy_client(
+    values, gas_price: int | Exception = 0
+) -> tuple[GenLayerClient, _FakeEth]:
     eth = _FakeEth(values, gas_price)
-    return SimpleNamespace(
+    client = SimpleNamespace(
         chain=SimpleNamespace(
             fee_manager_contract={
                 "address": "0x4444444444444444444444444444444444444444"
@@ -987,10 +1011,11 @@ def _make_fee_policy_client(values, gas_price=0):
             to_checksum_address=Mock(side_effect=lambda address: address),
         ),
     )
+    return cast(GenLayerClient, client), eth
 
 
 def test_get_current_fee_policy_uses_effective_receipt_gas_price_and_local_floor():
-    client = _make_fee_policy_client(
+    client, eth = _make_fee_policy_client(
         {"gen": 0, "storage": 0, "quote": 1, "floor": 0},
         gas_price=2,
     )
@@ -1000,11 +1025,11 @@ def test_get_current_fee_policy_uses_effective_receipt_gas_price_and_local_floor
     assert policy["enabled"] is True
     assert policy["receiptGasPrice"] == 2
     assert policy["executionBudgetFloor"] == 2 * LOCAL_EXECUTION_BUDGET_FLOOR_GAS
-    assert client.w3.eth.gas_price_accesses == 1
+    assert eth.gas_price_accesses == 1
 
 
 def test_get_current_fee_policy_refuses_enabled_zero_receipt_price():
-    client = _make_fee_policy_client(
+    client, _ = _make_fee_policy_client(
         {"gen": 1, "storage": 0, "quote": 0, "floor": 0},
         gas_price=0,
     )
@@ -1017,7 +1042,7 @@ def test_get_current_fee_policy_refuses_enabled_zero_receipt_price():
 
 
 def test_get_current_fee_policy_does_not_read_network_gas_price_when_disabled():
-    client = _make_fee_policy_client(
+    client, eth = _make_fee_policy_client(
         {"gen": 0, "storage": 0, "quote": 0, "floor": 0},
         gas_price=AssertionError("eth_gasPrice should not be called"),
     )
@@ -1026,7 +1051,7 @@ def test_get_current_fee_policy_does_not_read_network_gas_price_when_disabled():
 
     assert policy["enabled"] is False
     assert policy["receiptGasPrice"] == 0
-    assert client.w3.eth.gas_price_accesses == 0
+    assert eth.gas_price_accesses == 0
 
 
 def test_simulate_write_contract_passes_fee_policy_and_value_to_sim_call():
@@ -1038,10 +1063,13 @@ def test_simulate_write_contract_passes_fee_policy_and_value_to_sim_call():
             }
         }
     )
-    client = SimpleNamespace(
-        chain=SimpleNamespace(id=studio_devnet.id),
-        local_account=SimpleNamespace(address=SENDER),
-        provider=SimpleNamespace(make_request=make_request),
+    client = cast(
+        GenLayerClient,
+        SimpleNamespace(
+            chain=SimpleNamespace(id=studio_devnet.id),
+            local_account=SimpleNamespace(address=SENDER),
+            provider=SimpleNamespace(make_request=make_request),
+        ),
     )
 
     result = contract_actions.simulate_write_contract(
@@ -1092,33 +1120,35 @@ def test_simulate_write_contract_passes_fee_policy_and_value_to_sim_call():
 
 def test_encode_add_transaction_uses_v5_signature_when_abi_has_5_inputs():
     client = _make_client(ADD_TRANSACTION_ABI_V5)
+    assert client.local_account is not None
 
     encoded = contract_actions._encode_add_transaction_data(
         self=client,
         sender_account=client.local_account,
         recipient=RECIPIENT,
         consensus_max_rotations=3,
-        data="0x",
+        data=HexStr("0x"),
     )
 
-    selector = eth_utils.keccak(
-        text="addTransaction(address,address,uint256,uint256,bytes)"
-    )[:4].hex()
+    selector = keccak(text="addTransaction(address,address,uint256,uint256,bytes)")[
+        :4
+    ].hex()
     assert encoded.startswith(f"0x{selector}")
 
 
 def test_encode_add_transaction_uses_v6_signature_when_abi_has_6_inputs():
     client = _make_client(ADD_TRANSACTION_ABI_V6)
+    assert client.local_account is not None
 
     encoded = contract_actions._encode_add_transaction_data(
         self=client,
         sender_account=client.local_account,
         recipient=RECIPIENT,
         consensus_max_rotations=3,
-        data="0x",
+        data=HexStr("0x"),
     )
 
-    selector = eth_utils.keccak(
+    selector = keccak(
         text="addTransaction(address,address,uint256,uint256,bytes,uint256)"
     )[:4].hex()
     assert encoded.startswith(f"0x{selector}")
@@ -1126,13 +1156,14 @@ def test_encode_add_transaction_uses_v6_signature_when_abi_has_6_inputs():
 
 def test_encode_add_transaction_uses_fee_signature_when_abi_has_tuple_input():
     client = _make_client(ADD_TRANSACTION_ABI_WITH_FEES)
+    assert client.local_account is not None
 
     encoded = contract_actions._encode_add_transaction_data(
         self=client,
         sender_account=client.local_account,
         recipient=RECIPIENT,
         consensus_max_rotations=3,
-        data="0x",
+        data=HexStr("0x"),
         valid_until=123,
         user_value=7,
     )
@@ -1140,7 +1171,7 @@ def test_encode_add_transaction_uses_fee_signature_when_abi_has_tuple_input():
     assert encoded.startswith(f"0x{ADD_TRANSACTION_WITH_FEES_SELECTOR}")
     params = abi_decode(
         ADD_TRANSACTION_WITH_FEES_ARGUMENT_TYPES,
-        Web3.to_bytes(hexstr=encoded[10:]),
+        Web3.to_bytes(hexstr=HexStr(encoded[10:])),
     )[0]
     assert params[0].lower() == SENDER.lower()
     assert params[1].lower() == RECIPIENT.lower()
@@ -1252,7 +1283,7 @@ def test_execution_budget_requires_fee_deposit_calculation():
 
 
 def test_build_estimated_fees_distribution_adds_caps_and_message_bucket():
-    policy = {
+    policy: FeePolicyQuote = {
         "enabled": True,
         "genPerTimeUnit": 10,
         "storageUnitPrice": 20,
@@ -1300,7 +1331,7 @@ def test_build_estimated_fees_distribution_adds_caps_and_message_bucket():
 
 
 def test_build_estimated_fees_distribution_funds_each_round_with_default_rotations():
-    policy = {
+    policy: FeePolicyQuote = {
         "enabled": True,
         "genPerTimeUnit": 10,
         "storageUnitPrice": 20,
@@ -1318,7 +1349,7 @@ def test_build_estimated_fees_distribution_funds_each_round_with_default_rotatio
 
 
 def test_build_estimated_fees_distribution_preserves_explicit_zero_rotations():
-    policy = {
+    policy: FeePolicyQuote = {
         "enabled": True,
         "genPerTimeUnit": 10,
         "storageUnitPrice": 20,
@@ -1336,7 +1367,7 @@ def test_build_estimated_fees_distribution_preserves_explicit_zero_rotations():
 
 
 def test_build_estimated_fees_distribution_preserves_explicit_execution_budget_with_messages():
-    policy = {
+    policy: FeePolicyQuote = {
         "enabled": True,
         "genPerTimeUnit": 10,
         "storageUnitPrice": 20,
@@ -1371,7 +1402,7 @@ def test_calculate_local_round_fees_matches_consensus_initial_round():
             "maxPriceGenPerTimeUnit": 10,
         }
     )
-    policy = {
+    policy: FeePolicyQuote = {
         "enabled": True,
         "genPerTimeUnit": 10,
         "storageUnitPrice": 0,
@@ -1393,7 +1424,7 @@ def test_calculate_local_round_fees_matches_cap_overlay_appeal_reserve_and_ladde
             "maxPriceGenPerTimeUnit": 12,
         }
     )
-    policy = {
+    policy: FeePolicyQuote = {
         "enabled": True,
         "genPerTimeUnit": 10,
         "storageUnitPrice": 0,
@@ -1410,25 +1441,28 @@ def test_calculate_local_round_fees_matches_cap_overlay_appeal_reserve_and_ladde
 
 
 def test_estimate_transaction_fees_uses_studio_fee_config():
-    client = SimpleNamespace(
-        chain=SimpleNamespace(
-            fee_manager_contract=None,
-            default_number_of_initial_validators=5,
-            default_consensus_max_rotations=3,
-        ),
-        provider=SimpleNamespace(
-            make_request=Mock(
-                return_value={
-                    "result": {
-                        "enabled": True,
-                        "policy": {
-                            "genPerTimeUnit": "10",
-                            "storageUnitPrice": "20",
-                            "receiptGasPrice": "30",
-                        },
+    client = cast(
+        GenLayerClient,
+        SimpleNamespace(
+            chain=SimpleNamespace(
+                fee_manager_contract=None,
+                default_number_of_initial_validators=5,
+                default_consensus_max_rotations=3,
+            ),
+            provider=SimpleNamespace(
+                make_request=Mock(
+                    return_value={
+                        "result": {
+                            "enabled": True,
+                            "policy": {
+                                "genPerTimeUnit": "10",
+                                "storageUnitPrice": "20",
+                                "receiptGasPrice": "30",
+                            },
+                        }
                     }
-                }
-            )
+                )
+            ),
         ),
     )
 
@@ -1478,28 +1512,31 @@ def test_extract_studio_fee_policy_fallback_includes_message_reveal_leg():
 
 
 def test_estimate_transaction_fees_derives_message_bucket_from_allocations():
-    client = SimpleNamespace(
-        chain=SimpleNamespace(
-            fee_manager_contract=None,
-            default_number_of_initial_validators=5,
-            default_consensus_max_rotations=3,
-        ),
-        provider=SimpleNamespace(
-            make_request=Mock(
-                return_value={
-                    "result": {
-                        "enabled": True,
-                        "policy": {
-                            "genPerTimeUnit": "10",
-                            "storageUnitPrice": "20",
-                            "receiptGasPrice": "30",
-                        },
+    client = cast(
+        GenLayerClient,
+        SimpleNamespace(
+            chain=SimpleNamespace(
+                fee_manager_contract=None,
+                default_number_of_initial_validators=5,
+                default_consensus_max_rotations=3,
+            ),
+            provider=SimpleNamespace(
+                make_request=Mock(
+                    return_value={
+                        "result": {
+                            "enabled": True,
+                            "policy": {
+                                "genPerTimeUnit": "10",
+                                "storageUnitPrice": "20",
+                                "receiptGasPrice": "30",
+                            },
+                        }
                     }
-                }
-            )
+                )
+            ),
         ),
     )
-    message_allocations = [
+    message_allocations: list[MessageFeeAllocationInput] = [
         {
             "messageType": MessageType.Internal,
             "recipient": RECIPIENT,
@@ -1534,31 +1571,34 @@ def test_estimate_transaction_fees_derives_message_bucket_from_allocations():
     )
     assert estimate["distribution"]["rotations"] == [3]
     assert estimate["feeValue"] == 12_001_252_880
-    assert estimate["messageAllocations"] == message_allocations
-    assert estimate["message_allocations"] == message_allocations
+    assert estimate.get("messageAllocations") == message_allocations
+    assert estimate.get("message_allocations") == message_allocations
 
 
 def test_estimate_transaction_fees_from_simulation_builds_trusted_preset():
-    client = SimpleNamespace(
-        chain=SimpleNamespace(
-            fee_manager_contract=None,
-            default_number_of_initial_validators=5,
-            default_consensus_max_rotations=3,
-        ),
-        provider=SimpleNamespace(
-            make_request=Mock(
-                return_value={
-                    "result": {
-                        "enabled": True,
-                        "policy": {
-                            "genPerTimeUnit": "10",
-                            "storageUnitPrice": "0",
-                            "receiptGasPrice": "0",
-                            "messageFeeParamsBudgetFloor": "400000",
-                        },
+    client = cast(
+        GenLayerClient,
+        SimpleNamespace(
+            chain=SimpleNamespace(
+                fee_manager_contract=None,
+                default_number_of_initial_validators=5,
+                default_consensus_max_rotations=3,
+            ),
+            provider=SimpleNamespace(
+                make_request=Mock(
+                    return_value={
+                        "result": {
+                            "enabled": True,
+                            "policy": {
+                                "genPerTimeUnit": "10",
+                                "storageUnitPrice": "0",
+                                "receiptGasPrice": "0",
+                                "messageFeeParamsBudgetFloor": "400000",
+                            },
+                        }
                     }
-                }
-            )
+                )
+            ),
         ),
     )
 
@@ -1592,7 +1632,7 @@ def test_estimate_transaction_fees_from_simulation_builds_trusted_preset():
         },
     )
 
-    assert estimate["observed"] == {
+    assert estimate.get("observed") == {
         "executionFeeConsumed": 100,
         "executionFeeReportTotal": 501_664,
         "chargeableExecutionTotal": 0,
@@ -1617,28 +1657,31 @@ def test_estimate_transaction_fees_from_simulation_builds_trusted_preset():
 
 
 def test_simulation_execution_budget_uses_floor_without_default_gas_clobber():
-    client = SimpleNamespace(
-        chain=SimpleNamespace(
-            fee_manager_contract=None,
-            default_number_of_initial_validators=5,
-            default_consensus_max_rotations=3,
-        ),
-        provider=SimpleNamespace(
-            make_request=Mock(
-                return_value={
-                    "result": {
-                        "enabled": True,
-                        "policy": {
-                            "genPerTimeUnit": "10",
-                            "storageUnitPrice": "0",
-                            "receiptGasPrice": "1",
-                            "messageFeeParamsBudgetFloor": str(
-                                LOCAL_EXECUTION_BUDGET_FLOOR_GAS
-                            ),
-                        },
+    client = cast(
+        GenLayerClient,
+        SimpleNamespace(
+            chain=SimpleNamespace(
+                fee_manager_contract=None,
+                default_number_of_initial_validators=5,
+                default_consensus_max_rotations=3,
+            ),
+            provider=SimpleNamespace(
+                make_request=Mock(
+                    return_value={
+                        "result": {
+                            "enabled": True,
+                            "policy": {
+                                "genPerTimeUnit": "10",
+                                "storageUnitPrice": "0",
+                                "receiptGasPrice": "1",
+                                "messageFeeParamsBudgetFloor": str(
+                                    LOCAL_EXECUTION_BUDGET_FLOOR_GAS
+                                ),
+                            },
+                        }
                     }
-                }
-            )
+                )
+            ),
         ),
     )
 
@@ -1655,6 +1698,7 @@ def test_simulation_execution_budget_uses_floor_without_default_gas_clobber():
         },
     )
 
+    assert "observed" in estimate
     assert estimate["observed"]["recommendedExecutionBudgetPerRound"] == (
         LOCAL_EXECUTION_BUDGET_FLOOR_GAS
     )
@@ -1742,7 +1786,10 @@ def test_estimate_transaction_fees_for_write_uses_studio_estimate_rpc():
 
     client = _make_client(ADD_TRANSACTION_ABI_WITH_FEES)
     client.chain.fee_manager_contract = None
-    client.provider = SimpleNamespace(make_request=Mock(side_effect=make_request))
+    provider_request = Mock(side_effect=make_request)
+    client.provider = cast(
+        GenLayerProvider, SimpleNamespace(make_request=provider_request)
+    )
 
     estimate = contract_actions.estimate_transaction_fees_for_write(
         self=client,
@@ -1765,7 +1812,7 @@ def test_estimate_transaction_fees_for_write_uses_studio_estimate_rpc():
 
     sim_call = next(
         call
-        for call in client.provider.make_request.call_args_list
+        for call in provider_request.call_args_list
         if call.kwargs["method"] == "sim_estimateTransactionFees"
     )
     request_params = sim_call.kwargs["params"][0]
@@ -1778,6 +1825,9 @@ def test_estimate_transaction_fees_for_write_uses_studio_estimate_rpc():
         request_params["fees"]["messageAllocations"][0]["callKey"]
         == "0x" + CALL_KEY_WILDCARD.hex()
     )
+    assert "observed" in estimate
+    assert "simulation" in estimate
+    assert "messageAllocations" in estimate
     assert estimate["observed"]["recommendedExecutionBudgetPerRound"] == 400_000
     assert estimate["observed"]["messageFeeBudget"] == 110
     assert estimate["observed"]["messageFeeConsumed"] == 50
@@ -1786,15 +1836,16 @@ def test_estimate_transaction_fees_for_write_uses_studio_estimate_rpc():
     assert estimate["distribution"]["executionBudgetPerRound"] == 100_000_000
     assert estimate["distribution"]["totalMessageFees"] == 110
     assert estimate["distribution"]["rotations"] == [0]
-    assert estimate["messageAllocations"][0]["budget"] == 110
+    assert estimate["messageAllocations"][0].get("budget") == 110
     assert estimate["feeValue"] == 100_011_110
 
 
 def test_estimate_transaction_fees_for_write_accepts_studio_preset_with_custom_chain_id():
     client = _make_client(ADD_TRANSACTION_ABI_WITH_FEES)
     client.chain = dataclasses.replace(studio_devnet, id=61998)
-    client.provider = SimpleNamespace(
-        make_request=Mock(side_effect=RuntimeError("stop after the Studio guard"))
+    provider_request = Mock(side_effect=RuntimeError("stop after the Studio guard"))
+    client.provider = cast(
+        GenLayerProvider, SimpleNamespace(make_request=provider_request)
     )
 
     # Reaching the Studio fee-config RPC proves the Studio-only guard passed.
@@ -1805,14 +1856,15 @@ def test_estimate_transaction_fees_for_write_accepts_studio_preset_with_custom_c
             function_name="update_storage",
             args=["after"],
         )
-    client.provider.make_request.assert_called_once_with(
-        method="sim_getFeeConfig", params=[]
-    )
+    provider_request.assert_called_once_with(method="sim_getFeeConfig", params=[])
 
 
 def test_estimate_transaction_fees_for_write_rejects_unknown_chain_without_flag():
     client = _make_client(ADD_TRANSACTION_ABI_WITH_FEES, chain_id=61998)
-    client.provider = SimpleNamespace(make_request=Mock())
+    provider_request = Mock()
+    client.provider = cast(
+        GenLayerProvider, SimpleNamespace(make_request=provider_request)
+    )
 
     with pytest.raises(GenLayerError, match="only supported on Studio networks"):
         contract_actions.estimate_transaction_fees_for_write(
@@ -1821,7 +1873,7 @@ def test_estimate_transaction_fees_for_write_rejects_unknown_chain_without_flag(
             function_name="update_storage",
             args=["after"],
         )
-    client.provider.make_request.assert_not_called()
+    provider_request.assert_not_called()
 
 
 def test_estimate_transaction_fees_from_simulation_preserves_mode2_allocations():
@@ -1831,25 +1883,28 @@ def test_estimate_transaction_fees_from_simulation_preserves_mode2_allocations()
             "validatorTimeunitsAllocation": 10,
         }
     )
-    client = SimpleNamespace(
-        chain=SimpleNamespace(
-            fee_manager_contract=None,
-            default_number_of_initial_validators=5,
-            default_consensus_max_rotations=3,
-        ),
-        provider=SimpleNamespace(
-            make_request=Mock(
-                return_value={
-                    "result": {
-                        "enabled": True,
-                        "policy": {
-                            "genPerTimeUnit": "10",
-                            "storageUnitPrice": "0",
-                            "receiptGasPrice": "0",
-                        },
+    client = cast(
+        GenLayerClient,
+        SimpleNamespace(
+            chain=SimpleNamespace(
+                fee_manager_contract=None,
+                default_number_of_initial_validators=5,
+                default_consensus_max_rotations=3,
+            ),
+            provider=SimpleNamespace(
+                make_request=Mock(
+                    return_value={
+                        "result": {
+                            "enabled": True,
+                            "policy": {
+                                "genPerTimeUnit": "10",
+                                "storageUnitPrice": "0",
+                                "receiptGasPrice": "0",
+                            },
+                        }
                     }
-                }
-            )
+                )
+            ),
         ),
     )
 
@@ -1876,8 +1931,9 @@ def test_estimate_transaction_fees_from_simulation_preserves_mode2_allocations()
         },
     )
 
-    assert estimate["messageAllocations"][0]["budget"] == 50
-    assert estimate["messageAllocations"][0]["feeParams"] == fee_params
+    assert "messageAllocations" in estimate
+    assert estimate["messageAllocations"][0].get("budget") == 50
+    assert estimate["messageAllocations"][0].get("feeParams") == fee_params
     assert estimate["distribution"]["totalMessageFees"] == 50
     assert estimate["distribution"]["rotations"] == [3]
     assert estimate["feeValue"] == 44_050
@@ -1887,11 +1943,13 @@ def test_write_contract_refreshes_consensus_abi_before_add_transaction_encoding(
     monkeypatch,
 ):
     client = _make_client(ADD_TRANSACTION_ABI_V5)
-    client.initialize_consensus_smart_contract = Mock(
-        side_effect=lambda: client.chain.consensus_main_contract.__setitem__(
-            "abi", ADD_TRANSACTION_ABI_V6
-        )
-    )
+    consensus_main_contract = client.chain.consensus_main_contract
+    assert consensus_main_contract is not None
+
+    def refresh_abi():
+        consensus_main_contract["abi"] = ADD_TRANSACTION_ABI_V6
+
+    client.initialize_consensus_smart_contract = Mock(side_effect=refresh_abi)
 
     captured = {}
 
@@ -1909,7 +1967,7 @@ def test_write_contract_refreshes_consensus_abi_before_add_transaction_encoding(
         value=0,
     )
 
-    selector = eth_utils.keccak(
+    selector = keccak(
         text="addTransaction(address,address,uint256,uint256,bytes,uint256)"
     )[:4].hex()
     assert result == "0xdeadbeef"

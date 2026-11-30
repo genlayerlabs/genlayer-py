@@ -48,8 +48,8 @@ ignore = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
-# GenVM contracts use the `from genlayer import *` prelude
-"tests/e2e/contracts/**" = ["F403", "F405"]
+# GenVM contracts use the `from genlayer import *` prelude, and nondet closures run inside their loop iteration
+"tests/e2e/contracts/**" = ["F403", "F405", "B023"]
 
 [tool.pyright]
 include = ["genlayer_py", "tests", "support", "conftest.py"]

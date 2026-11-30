@@ -1,5 +1,6 @@
 import os
 import time
+from typing import Any
 
 import pytest
 from dotenv import load_dotenv
@@ -7,6 +8,7 @@ from dotenv import load_dotenv
 from genlayer_py import create_account, create_client
 from genlayer_py.assertions import tx_execution_succeeded
 from genlayer_py.chains import localnet, studionet, testnet_bradbury
+from tests.e2e.helpers import as_dict, as_list, contract_address_at
 
 # Load environment variables from .env file
 load_dotenv()
@@ -84,7 +86,7 @@ def test_intelligent_oracle_factory_pattern(chain_config):
     )
 
     # Wait for registry deployment
-    registry_wait_kwargs = {
+    registry_wait_kwargs: dict[str, Any] = {
         "transaction_hash": registry_deploy_tx_hash,
         "wait_until": "finalized",
         "retries": 80,
@@ -96,9 +98,9 @@ def test_intelligent_oracle_factory_pattern(chain_config):
     assert tx_execution_succeeded(registry_deploy_receipt)
 
     # Extract registry contract address
-    registry_contract_address = registry_deploy_receipt
-    for key in chain_config["contract_address_path"]:
-        registry_contract_address = registry_contract_address[key]
+    registry_contract_address = contract_address_at(
+        registry_deploy_receipt, chain_config["contract_address_path"]
+    )
 
     markets_data = [
         {
@@ -129,6 +131,7 @@ def test_intelligent_oracle_factory_pattern(chain_config):
         },
     ]
     created_market_contracts = []
+    registered_addresses: list[Any] = []
 
     # Create markets through factory
     for market_data in markets_data:
@@ -148,7 +151,7 @@ def test_intelligent_oracle_factory_pattern(chain_config):
         )
 
         # Wait for create_new_prediction_market transaction
-        create_wait_kwargs = {
+        create_wait_kwargs: dict[str, Any] = {
             "transaction_hash": create_tx_hash,
             "wait_until": "finalized",
             "retries": 80,
@@ -158,9 +161,11 @@ def test_intelligent_oracle_factory_pattern(chain_config):
         assert tx_execution_succeeded(create_receipt)
 
         # Get the latest contract address from factory
-        registered_addresses = client.read_contract(
-            address=registry_contract_address,
-            function_name="get_contract_addresses",
+        registered_addresses = as_list(
+            client.read_contract(
+                address=registry_contract_address,
+                function_name="get_contract_addresses",
+            )
         )
         new_market_address = registered_addresses[-1]
         created_market_contracts.append(new_market_address)
@@ -175,9 +180,11 @@ def test_intelligent_oracle_factory_pattern(chain_config):
 
     # Verify each market's state
     for i, market_contract_address in enumerate(created_market_contracts):
-        market_state = client.read_contract(
-            address=market_contract_address,
-            function_name="get_dict",
+        market_state = as_dict(
+            client.read_contract(
+                address=market_contract_address,
+                function_name="get_dict",
+            )
         )
         expected_data = markets_data[i]
 
@@ -209,7 +216,7 @@ def test_intelligent_oracle_factory_pattern(chain_config):
         )
 
         # Wait for resolve transaction
-        resolve_wait_kwargs = {
+        resolve_wait_kwargs: dict[str, Any] = {
             "transaction_hash": resolve_tx_hash,
             "wait_until": "finalized",
             "retries": 80,
@@ -219,9 +226,11 @@ def test_intelligent_oracle_factory_pattern(chain_config):
         assert tx_execution_succeeded(resolve_receipt)
 
         # Verify market was resolved and has the correct outcome
-        market_state = client.read_contract(
-            address=market_contract_address,
-            function_name="get_dict",
+        market_state = as_dict(
+            client.read_contract(
+                address=market_contract_address,
+                function_name="get_dict",
+            )
         )
         assert market_state["status"] == "Resolved"
         assert market_state["outcome"] == markets_data[i]["outcome"]

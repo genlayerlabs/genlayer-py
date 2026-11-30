@@ -1,16 +1,18 @@
 import importlib.util
-from typing import get_type_hints
+from typing import cast, get_type_hints
 from unittest.mock import Mock
 
 import pytest
+from web3 import Web3
 
 from genlayer_py import create_account, create_client, generate_contract_types
 from genlayer_py.abi import calldata
 from genlayer_py.chains import localnet
-from genlayer_py.types import CalldataAddress
+from genlayer_py.types import CalldataAddress, ContractSchema
+from genlayer_py.types.contracts import ContractMethod
 
 
-def schema(ret, params=None, kwparams=None):
+def schema(ret, params=None, kwparams=None) -> ContractSchema:
     return {
         "ctor": {"params": [], "kwparams": {}},
         "methods": {
@@ -28,6 +30,7 @@ def load_binding(tmp_path, source):
     path = tmp_path / "binding.py"
     path.write_text(source)
     spec = importlib.util.spec_from_file_location("binding", path)
+    assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -76,7 +79,7 @@ def test_nested_records_preserve_literal_fields(tmp_path):
 
 def test_call_arguments_and_write_exclusion(tmp_path):
     contract_schema = schema("string", [["id", "int"]], {"label": "string"})
-    contract_schema["methods"]["write"] = {"readonly": False}
+    contract_schema["methods"]["write"] = cast(ContractMethod, {"readonly": False})
     source = generate_contract_types(contract_schema, "Storage")
     module = load_binding(tmp_path, source)
     client = Mock()
@@ -114,7 +117,9 @@ def test_duplicate_parameters():
 
 
 def test_empty_contract(tmp_path):
-    module = load_binding(tmp_path, generate_contract_types({"methods": {}}))
+    module = load_binding(
+        tmp_path, generate_contract_types(cast(ContractSchema, {"methods": {}}))
+    )
     assert module.Contract(Mock(), "0x123")
 
 
@@ -132,7 +137,7 @@ def test_sdk_schema_to_decoded_read_integration(tmp_path):
             {"result": calldata.encode(expected).hex()},
         ]
     )
-    address = "0x" + "01" * 20
+    address = Web3.to_checksum_address("0x" + "01" * 20)
     module = load_binding(
         tmp_path, generate_contract_types(client.get_contract_schema(address))
     )
@@ -156,7 +161,12 @@ def test_parameter_does_not_shadow_result_alias(tmp_path):
 @pytest.mark.parametrize("location", ["method", "positional", "keyword"])
 def test_unsupported_name_skips_only_affected_method(tmp_path, name, location):
     data = schema("int")
-    method = {"readonly": True, "params": [], "kwparams": {}, "ret": "int"}
+    method: ContractMethod = {
+        "readonly": True,
+        "params": [],
+        "kwparams": {},
+        "ret": "int",
+    }
     if location == "method":
         data["methods"][name] = method
     else:

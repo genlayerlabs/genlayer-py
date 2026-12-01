@@ -133,6 +133,26 @@ def previous_line_final(branch: str, tags: list[str]) -> str:
     return max(finals, key=lambda v: v.sort_key).normalized if finals else ""
 
 
+def previous_line_base(branch: str, tags: list[str]) -> str:
+    """First final of the newest older line with one: the cut a line must contain."""
+    newest = previous_line_final(branch, tags)
+    if not newest:
+        return ""
+    line = parse_release_version(newest)
+    finals = []
+    for tag in tags:
+        try:
+            version = parse_release_version(tag)
+        except ValueError:
+            continue
+        if not version.is_prerelease and (version.major, version.minor) == (
+            line.major,
+            line.minor,
+        ):
+            finals.append(version)
+    return min(finals, key=lambda v: v.sort_key).normalized
+
+
 def runs_verdict(conclusions: list[str]) -> str:
     """Summarize the workflow runs of one commit: green, red, pending or missing."""
     if any(conclusion in _RED_CONCLUSIONS for conclusion in conclusions):
@@ -150,6 +170,7 @@ def _usage() -> str:
         "verify-tag <tag> <package-version> | "
         "assert-newer <version> [existing-version ...] | "
         "predecessor <version> | previous-line-final <branch> [tag ...] | "
+        "previous-line-base <branch> [tag ...] | "
         "runs-verdict [conclusion ...]"
     )
 
@@ -184,6 +205,8 @@ def main(argv: list[str]) -> int:
             print(predecessor(argv[2]))
         elif command == "previous-line-final" and len(argv) >= 3:
             print(previous_line_final(argv[2], argv[3:]))
+        elif command == "previous-line-base" and len(argv) >= 3:
+            print(previous_line_base(argv[2], argv[3:]))
         elif command == "runs-verdict":
             print(runs_verdict(argv[2:]))
         else:

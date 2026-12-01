@@ -46,8 +46,8 @@
 #   - Tag vX.Y.Z does not exist on origin
 #   - origin/vX.Y-dev head is the release commit of X.Y.Z and origin/vX.Y
 #     is an ancestor of it, or origin/vX.Y already is that release commit
-#   - For X.Y.0: the newest final of an earlier line on origin is in the
-#     history of that commit
+#   - For X.Y.0: the first final of the previous line on origin is in the
+#     history of that commit; its later patches need not be
 #   - Tests and E2E Tests are green on that exact commit
 
 set -euo pipefail
@@ -182,7 +182,7 @@ EOF
 
 promote() {
   local version dev stable tag sha dev_sha stable_sha tag_sha remote_tag have_tag=0
-  local remote_tags previous_final previous_stable
+  local remote_tags previous_base
   version="$(helper normalize "$VERSION_ARG")" || exit 2
   if [ "$(helper is-prerelease "$version")" = "true" ]; then
     echo "$version is a release candidate: RCs are tagged on the dev branch and never promoted." >&2
@@ -236,33 +236,32 @@ EOF
     exit 1
   fi
 
-  # An earlier line may have shipped a final since step 1 checked this.
+  # The previous line may have shipped its first final since step 1 checked this.
   if [ -z "$(helper predecessor "$version")" ]; then
     if ! remote_tags="$(git ls-remote --tags --refs origin 'refs/tags/v[0-9]*')"; then
       echo "Could not list the tags on origin; refusing to promote." >&2
       exit 1
     fi
     # shellcheck disable=SC2046
-    previous_final="$(helper previous-line-final "$dev" $(printf '%s\n' "$remote_tags" | sed 's|.*refs/tags/||'))"
-    if [ -n "$previous_final" ]; then
-      previous_stable="$(helper stable-branch "$previous_final")"
-      if ! git fetch --quiet --no-tags origin "refs/tags/v$previous_final"; then
-        echo "Could not fetch tag v$previous_final from origin (git's error is above); refusing to promote." >&2
+    previous_base="$(helper previous-line-base "$dev" $(printf '%s\n' "$remote_tags" | sed 's|.*refs/tags/||'))"
+    if [ -n "$previous_base" ]; then
+      if ! git fetch --quiet --no-tags origin "refs/tags/v$previous_base"; then
+        echo "Could not fetch tag v$previous_base from origin (git's error is above); refusing to promote." >&2
         exit 1
       fi
       if ! git merge-base --is-ancestor "FETCH_HEAD^{commit}" "$sha"; then
         if [ "$sha" = "$stable_sha" ]; then
           # Too late to refuse: the release commit is already on the stable branch.
           cat >&2 <<EOF
-Warning: v$previous_final, the newest final of an earlier line, is not in the
+Warning: v$previous_base, the first final of the previous line, is not in the
 history of $stable, which already carries the release commit of $version.
-Tagging it anyway; merge $previous_stable into $dev before the next release.
+Tagging it anyway; merge tag v$previous_base into $dev before the next release.
 EOF
         else
           cat >&2 <<EOF
-v$previous_final, the newest final of an earlier line, is not in the history
+v$previous_base, the first final of the previous line, is not in the history
 of the release commit of $version ($sha).
-Revert that commit on $dev, merge $previous_stable into $dev, run
+Revert that commit on $dev, merge tag v$previous_base into $dev, run
 'support/scripts/release.sh $version' again and let the checks run on the new head
 (see docs/contributing/howto/releasing/new-line.md).
 EOF
@@ -406,27 +405,28 @@ EOF
   fi
 fi
 
-# Until this line has a final, versions derive from the previous line's final.
+# Until this line has a final, versions derive from a final of the previous
+# line, so its first final has to be in history. Its later patches need not be.
 # shellcheck disable=SC2046
-previous_final="$(helper previous-line-final "$branch" $(git tag -l 'v[0-9]*'))"
+previous_base="$(helper previous-line-base "$branch" $(git tag -l 'v[0-9]*'))"
 line_base="${branch#v}"
 line_base="${line_base%-dev}.0"
-if [ -n "$previous_final" ] &&
+if [ -n "$previous_base" ] &&
   ! git rev-parse --verify --quiet "refs/tags/v$line_base" >/dev/null &&
-  ! git merge-base --is-ancestor "refs/tags/v$previous_final^{commit}" HEAD; then
+  ! git merge-base --is-ancestor "refs/tags/v$previous_base^{commit}" HEAD; then
   if [ "$kind" = "final" ]; then
     cat >&2 <<EOF
-v$previous_final, the newest final of an earlier line, is not in the history
+v$previous_base, the first final of the previous line, is not in the history
 of $branch. The first final of this line ($line_base) is derived from it:
-merge that line's stable branch into $branch first (see
+merge tag v$previous_base into $branch first (see
 docs/contributing/howto/releasing/new-line.md).
 EOF
     exit 1
   fi
   cat >&2 <<EOF
-Warning: v$previous_final, the newest final of an earlier line, is not in the
-history of $branch. Merge that line's stable branch into $branch before the
-final $line_base (see docs/contributing/howto/releasing/new-line.md).
+Warning: v$previous_base, the first final of the previous line, is not in the
+history of $branch. Merge tag v$previous_base into $branch before the final
+$line_base (see docs/contributing/howto/releasing/new-line.md).
 EOF
 fi
 

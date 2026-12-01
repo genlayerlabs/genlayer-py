@@ -47,4 +47,4 @@ def get_current_nonce(
     resolved_block_identifier = (
         "pending" if block_identifier is None else block_identifier
     )
-    return self.get_transaction_count(address, resolved_block_identifier)
+    return self.w3.eth.get_transaction_count(address, resolved_block_identifier)

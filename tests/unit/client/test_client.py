@@ -1,5 +1,8 @@
 from unittest.mock import patch
 
+from web3 import Web3
+from web3.eth import Eth
+
 from genlayer_py.chains import localnet
 from genlayer_py.client.client import GenLayerClient, create_client
 
@@ -38,3 +41,12 @@ def test_create_client_with_endpoint():
         assert client.provider is not None
         assert client.chain.rpc_urls["default"]["http"] == [custom_endpoint]
         mock_init.assert_called_once()
+
+
+def test_client_composes_web3_instead_of_subclassing_eth():
+    with patch.object(GenLayerClient, "initialize_consensus_smart_contract"):
+        client = create_client(chain=localnet)
+    assert not isinstance(client, Eth)
+    assert not hasattr(client, "get_balance")
+    assert isinstance(client.w3, Web3)
+    assert client.w3.provider is client.provider

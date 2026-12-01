@@ -189,6 +189,22 @@ def test_previous_line_final_is_the_newest_final_of_an_older_line(
     assert release_version.previous_line_final(branch, tags) == expected
 
 
+@pytest.mark.parametrize(
+    ("branch", "tags", "expected"),
+    [
+        ("v0.20-dev", ["v0.19.0", "v0.19.2", "v0.18.7"], "0.19.0"),
+        ("v0.20-dev", ["v0.18.3", "v0.18.0", "v0.19.0-rc.3"], "0.18.0"),
+        ("v0.20-dev", ["v0.20.0", "v0.21.0-rc.1"], ""),
+        ("v1.0-dev", ["v0.19.2", "v0.19.0", "v0.18.0"], "0.19.0"),
+        ("v0.20-dev", ["v0.19.2", "v0.19.1", "v0.19.1-rc.1"], "0.19.1"),
+    ],
+)
+def test_previous_line_base_is_the_first_final_of_the_previous_line(
+    branch, tags, expected
+):
+    assert release_version.previous_line_base(branch, tags) == expected
+
+
 def test_previous_line_final_needs_a_release_branch():
     with pytest.raises(ValueError, match="not a release branch"):
         release_version.previous_line_final("main", ["v0.19.0"])
@@ -199,7 +215,13 @@ def test_release_version_cli_prints_the_gap_helpers(capsys):
     assert (
         release_version.main(["x", "previous-line-final", "v0.20-dev", "v0.19.0"]) == 0
     )
-    assert capsys.readouterr().out.split() == ["0.20.0", "0.19.0"]
+    assert (
+        release_version.main(
+            ["x", "previous-line-base", "v0.20-dev", "v0.19.2", "v0.19.0"]
+        )
+        == 0
+    )
+    assert capsys.readouterr().out.split() == ["0.20.0", "0.19.0", "0.19.0"]
 
 
 def test_semantic_release_only_releases_from_dev_branches():

@@ -4,6 +4,91 @@
 
 ## v0.20.0-rc.1 (2026-12-01)
 
+### Bug Fixes
+
+- **chains**: Move testnet_bradbury to Bradbury Phase 3 and resync ABIs to consensus v0.6.0
+  ([`39e1c33`](https://github.com/genlayerlabs/genlayer-py/commit/39e1c33534384e8a000af7acca12639194c35778))
+
+- **build**: Exclude build and dist from package discovery (DXP-1359)
+  ([#127](https://github.com/genlayerlabs/genlayer-py/pull/127),
+  [`748a485`](https://github.com/genlayerlabs/genlayer-py/commit/748a485dc4ff2ea8104addc2c34a8014a6981e44))
+
+### Build System
+
+- Add Ruff and Pyright, approve PyPI uploads
+  ([#146](https://github.com/genlayerlabs/genlayer-py/pull/146),
+  [`d772e4e`](https://github.com/genlayerlabs/genlayer-py/commit/d772e4e4926ec1018f8dabe3f46d641a2bece365))
+
+- Report 0.19.2 until the first 0.20 release
+  ([`c6c4e8e`](https://github.com/genlayerlabs/genlayer-py/commit/c6c4e8e99162644ab9d504451f9ffa172972b03b))
+
+### Continuous Integration
+
+- **release**: Require only the previous line's first final
+  ([#150](https://github.com/genlayerlabs/genlayer-py/pull/150),
+  [`37bb160`](https://github.com/genlayerlabs/genlayer-py/commit/37bb1600054c5fc8f9096c5e051128cd59f7f8c8))
+
+- Follow the active line named on main and check main pushes by commit
+  ([#149](https://github.com/genlayerlabs/genlayer-py/pull/149),
+  [`9a4b749`](https://github.com/genlayerlabs/genlayer-py/commit/9a4b749071f7f298da73707523bb0c134a8a4563))
+
+- Make v0.20-dev the active line and forward main only from v[0-9]*
+  ([#148](https://github.com/genlayerlabs/genlayer-py/pull/148),
+  [`178d7c3`](https://github.com/genlayerlabs/genlayer-py/commit/178d7c3017a624960fa5a29d2a739c4d703484dd))
+
+- **release**: Repeat the previous-line check in --promote
+  ([#135](https://github.com/genlayerlabs/genlayer-py/pull/135),
+  [`d74c105`](https://github.com/genlayerlabs/genlayer-py/commit/d74c1050bc8965c2d566285a9d0de415abf18f3c))
+
+- **release**: Never skip a version and require the previous final in history
+  ([#133](https://github.com/genlayerlabs/genlayer-py/pull/133),
+  [`d4fba18`](https://github.com/genlayerlabs/genlayer-py/commit/d4fba18ce819de7d455bd186ed5e8966480e4bde))
+
+- **release**: Forward-port the dev-first final release flow to v0.20-dev
+  ([#131](https://github.com/genlayerlabs/genlayer-py/pull/131),
+  [`f80f682`](https://github.com/genlayerlabs/genlayer-py/commit/f80f682b0746bfdb93ff5c0a3810401b44f47436))
+
+- Skip testnet smoke tests on v0.20-dev pull requests
+  ([#126](https://github.com/genlayerlabs/genlayer-py/pull/126),
+  [`2499d5e`](https://github.com/genlayerlabs/genlayer-py/commit/2499d5e929dd06ba2f585ec55b4e944808637a03))
+
+### Documentation
+
+- **contributing**: Restructure contributor docs and add git hooks
+  ([#144](https://github.com/genlayerlabs/genlayer-py/pull/144),
+  [`e3e97f2`](https://github.com/genlayerlabs/genlayer-py/commit/e3e97f27826947c456e21a2c07c0ee902ddc581d))
+
+### Features
+
+- **chains**: Point testnet_clarke at the deployed Clarke contracts
+  ([`b419d43`](https://github.com/genlayerlabs/genlayer-py/commit/b419d4397d26d7dad365f8aae97e8088f3a8b24e))
+
+- **chains**: Add testnet_clarke preset with placeholder coordinates
+  ([`5deacf2`](https://github.com/genlayerlabs/genlayer-py/commit/5deacf2fb110fc43962dbfbd47e7ed57e74b4ffe))
+
+- **chains**: Remove the Asimov testnet preset
+  ([`b5bf548`](https://github.com/genlayerlabs/genlayer-py/commit/b5bf5487525afd4891208e07db35fab75d06792f))
+
+- Generate typed contract reads from schemas (DXP-537)
+  ([#124](https://github.com/genlayerlabs/genlayer-py/pull/124),
+  [`aa6d926`](https://github.com/genlayerlabs/genlayer-py/commit/aa6d9260b1a35fbfd8478a1037dbed49313e078e))
+
+- **abi**: Expose calldata encode and decode helpers (DXP-548)
+  ([#123](https://github.com/genlayerlabs/genlayer-py/pull/123),
+  [`3de6409`](https://github.com/genlayerlabs/genlayer-py/commit/3de6409e1b57ccde1b2c81232d92a552c93bd6bb))
+
+### Refactoring
+
+- **abi**: Revendor calldata from GenVM genlayer-py-std
+  ([`adcc6be`](https://github.com/genlayerlabs/genlayer-py/commit/adcc6be515d96a189790a969fd3e2bd811a1245e))
+
+### Breaking Changes
+
+- **abi**: Decode returns bytes instead of memoryview; bytearray and memoryview encode as bytes;
+  encode/decode/to_str arguments are positional-only
+
+- **chains**: genlayer_py.chains.testnet_asimov is gone
+
 
 ## v0.19.0 (2026-11-23)
 

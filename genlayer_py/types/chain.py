@@ -9,7 +9,7 @@ class NativeCurrency:
     decimals: int
 
 
-@dataclass
+@dataclass(slots=True)
 class Chain:
     id: int
     name: str
@@ -30,7 +30,7 @@ class SimpleContractInfo(TypedDict):
     abi: list[Any]
 
 
-@dataclass
+@dataclass(slots=True)
 class GenLayerChain(Chain):
     consensus_main_contract: ContractInfo | None
     consensus_data_contract: ContractInfo | None

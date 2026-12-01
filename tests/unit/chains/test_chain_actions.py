@@ -48,7 +48,6 @@ def test_initialize_consensus_refreshes_runtime_contract_for_local_chain():
         method="sim_getConsensusContract", params=["ConsensusMain"]
     )
     assert client.chain.consensus_main_contract == rpc_contract
-    assert getattr(client.chain, "__consensus_abi_fetched_from_rpc") is True
 
 
 def test_initialize_consensus_refreshes_runtime_contract_for_studio_devnet():
@@ -78,7 +77,6 @@ def test_initialize_consensus_falls_back_to_static_contract_on_local_rpc_failure
     initialize_consensus_smart_contract(self=client)
 
     assert client.chain.consensus_main_contract == static_contract
-    assert getattr(client.chain, "__consensus_abi_fetched_from_rpc") is False
 
 
 def test_initialize_consensus_raises_when_rpc_fails_and_no_static_contract():

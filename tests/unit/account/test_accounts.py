@@ -70,7 +70,9 @@ def test_get_current_nonce_includes_pending_transactions_by_default():
         GenLayerClient,
         SimpleNamespace(
             local_account=SimpleNamespace(address=address),
-            get_transaction_count=get_transaction_count,
+            w3=SimpleNamespace(
+                eth=SimpleNamespace(get_transaction_count=get_transaction_count)
+            ),
         ),
     )
 
@@ -85,7 +87,9 @@ def test_get_current_nonce_preserves_explicit_block_identifier():
         GenLayerClient,
         SimpleNamespace(
             local_account=None,
-            get_transaction_count=get_transaction_count,
+            w3=SimpleNamespace(
+                eth=SimpleNamespace(get_transaction_count=get_transaction_count)
+            ),
         ),
     )
 

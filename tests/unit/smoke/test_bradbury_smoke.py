@@ -54,15 +54,15 @@ class TestBradburyConnectivity:
         # GenLayerProvider doesn't implement the BaseProvider.is_connected
         # liveness check web3.py calls from Web3().is_connected.
         client = create_client(chain=testnet_bradbury)
-        assert client.chain_id == 4221
+        assert client.w3.eth.chain_id == 4221
 
     def test_chain_id_matches(self):
         client = create_client(chain=testnet_bradbury)
-        assert client.chain_id == 4221
+        assert client.w3.eth.chain_id == 4221
 
     def test_block_number_positive(self):
         client = create_client(chain=testnet_bradbury)
-        assert client.block_number > 0
+        assert client.w3.eth.block_number > 0
 
 
 @pytest.mark.testnet
@@ -74,8 +74,7 @@ class TestBradburyConsensusContract:
         from genlayer_py.consensus.abi import CONSENSUS_MAIN_ABI_V06
 
         client = create_client(chain=testnet_bradbury)
-        self.w3 = client
-        self.contract = client.contract(
+        self.contract = client.w3.eth.contract(
             address=Web3.to_checksum_address(CONSENSUS_MAIN_CONTRACT["address"]),
             abi=CONSENSUS_MAIN_ABI_V06,
         )

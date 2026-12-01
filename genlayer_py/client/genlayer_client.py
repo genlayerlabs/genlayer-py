@@ -4,7 +4,6 @@ from eth_account.signers.local import LocalAccount
 from eth_typing import Address, ChecksumAddress, HexStr
 from hexbytes import HexBytes
 from web3 import Web3
-from web3.eth import Eth
 from web3.types import ENS, BlockIdentifier, Nonce, _Hash32
 
 from genlayer_py.accounts.actions import fund_account, get_current_nonce
@@ -98,11 +97,12 @@ from genlayer_py.types import (
 from genlayer_py.types.transactions import ProtocolTransactionLifecycle
 
 
-class GenLayerClient(Eth):
+class GenLayerClient:
     """Client for interacting with the GenLayer network.
 
     Provides methods for deploying and calling intelligent contracts,
-    managing transactions, and staking operations.
+    managing transactions, and staking operations. Plain EVM calls go
+    through ``w3``, e.g. ``client.w3.eth.get_balance(address)``.
     """
 
     def __init__(
@@ -112,9 +112,7 @@ class GenLayerClient(Eth):
         self.local_account = account
         url = chain_config.rpc_urls["default"]["http"][0]
         self.provider = GenLayerProvider(url)
-        web3 = Web3(provider=self.provider)
-
-        super().__init__(web3)
+        self.w3 = Web3(provider=self.provider)
 
     ## Account actions
     def fund_account(
@@ -370,8 +368,7 @@ class GenLayerClient(Eth):
         )
 
     # Transaction actions
-    # Shadows Eth.wait_for_transaction_receipt with GenLayer consensus polling
-    def wait_for_transaction_receipt(  # pyright: ignore[reportIncompatibleMethodOverride]
+    def wait_for_transaction_receipt(
         self,
         transaction_hash: _Hash32,
         wait_until: Literal["decided", "finalized"] = "decided",
@@ -435,8 +432,7 @@ class GenLayerClient(Eth):
             full_transaction=full_transaction,
         )
 
-    # Shadows Eth.get_transaction with the decoded GenLayer transaction
-    def get_transaction(  # pyright: ignore[reportIncompatibleMethodOverride]
+    def get_transaction(
         self,
         transaction_hash: _Hash32,
     ) -> GenLayerTransaction:

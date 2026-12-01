@@ -6,7 +6,7 @@ name: Fast-forward main
 
 on:
   push:
-    branches: ["v[0-9]+.[0-9]+-dev"]
+    branches: ["v[0-9]*"]
   workflow_dispatch:
 
 permissions:
@@ -35,8 +35,8 @@ jobs:
 
           active_branch="$(tr -d '[:space:]' < support/ci/ACTIVE_DEV_BRANCH)"
           # workflow_dispatch can run from any ref, so the trigger filter alone is not enough
-          if [[ ! "${active_branch}" =~ ^v[0-9]+\.[0-9]+-dev$ ]]; then
-            echo "::error::support/ci/ACTIVE_DEV_BRANCH must name a vX.Y-dev branch, got '${active_branch}'"
+          if [[ "${active_branch}" != v[0-9]* ]]; then
+            echo "::error::support/ci/ACTIVE_DEV_BRANCH must name a v[0-9]* branch, got '${active_branch}'"
             exit 1
           fi
 

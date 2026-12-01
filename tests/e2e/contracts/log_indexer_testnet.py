@@ -5,12 +5,13 @@
 #   ]
 # }
 
-import numpy as np
-import genlayer as gl
-from genlayer.types import *
-import genlayermodelwrappers
-from dataclasses import dataclass
 import typing
+from dataclasses import dataclass
+
+import genlayer as gl
+import genlayermodelwrappers
+import numpy as np
+from genlayer.types import *
 
 
 @gl.storage.allow
@@ -45,7 +46,7 @@ class LogIndexer(gl.contract.Contract):
             return None
         result = result[0]
         return {
-            "vector": list(str(x) for x in result.key),
+            "vector": [str(x) for x in result.key],
             "similarity": str(1 - result.distance),
             "id": result.value.log_id,
             "text": result.value.text,

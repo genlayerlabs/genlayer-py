@@ -1,10 +1,13 @@
-import pytest
 import os
+from typing import Any
+
+import pytest
 from dotenv import load_dotenv
 
-from genlayer_py import create_client, create_account
-from genlayer_py.chains import localnet, studionet, testnet_bradbury
+from genlayer_py import create_account, create_client
 from genlayer_py.assertions import tx_execution_succeeded
+from genlayer_py.chains import localnet, studionet, testnet_bradbury
+from tests.e2e.helpers import contract_address_at
 
 # Load environment variables from .env file
 load_dotenv()
@@ -79,10 +82,10 @@ def test_multi_read_erc20(chain_config):
     TOKEN_TOTAL_SUPPLY = 1000
 
     # Load contract codes
-    with open(f"{CONTRACTS_DIR}/llm_erc20.py", "r") as f:
+    with open(f"{CONTRACTS_DIR}/llm_erc20.py") as f:
         llm_erc20_code = f.read()
 
-    with open(f"{CONTRACTS_DIR}/multi_read_erc20.py", "r") as f:
+    with open(f"{CONTRACTS_DIR}/multi_read_erc20.py") as f:
         multi_read_erc20_code = f.read()
 
     # Deploy first LLM ERC20 Contract (doge)
@@ -91,7 +94,7 @@ def test_multi_read_erc20(chain_config):
     )
 
     # Wait for doge deployment
-    doge_wait_kwargs = {
+    doge_wait_kwargs: dict[str, Any] = {
         "transaction_hash": doge_deploy_tx_hash,
         "wait_until": "finalized",
     }
@@ -102,9 +105,9 @@ def test_multi_read_erc20(chain_config):
     assert tx_execution_succeeded(doge_deploy_receipt)
 
     # Extract doge contract address
-    doge_contract_address = doge_deploy_receipt
-    for key in chain_config["contract_address_path"]:
-        doge_contract_address = doge_contract_address[key]
+    doge_contract_address = contract_address_at(
+        doge_deploy_receipt, chain_config["contract_address_path"]
+    )
 
     # Deploy second LLM ERC20 Contract (shiba)
     shiba_deploy_tx_hash = client_shiba.deploy_contract(
@@ -112,7 +115,7 @@ def test_multi_read_erc20(chain_config):
     )
 
     # Wait for shiba deployment
-    shiba_wait_kwargs = {
+    shiba_wait_kwargs: dict[str, Any] = {
         "transaction_hash": shiba_deploy_tx_hash,
         "wait_until": "finalized",
     }
@@ -125,9 +128,9 @@ def test_multi_read_erc20(chain_config):
     assert tx_execution_succeeded(shiba_deploy_receipt)
 
     # Extract shiba contract address
-    shiba_contract_address = shiba_deploy_receipt
-    for key in chain_config["contract_address_path"]:
-        shiba_contract_address = shiba_contract_address[key]
+    shiba_contract_address = contract_address_at(
+        shiba_deploy_receipt, chain_config["contract_address_path"]
+    )
 
     # Deploy Multi Read ERC20 Contract
     multi_read_deploy_tx_hash = client_doge.deploy_contract(
@@ -135,7 +138,7 @@ def test_multi_read_erc20(chain_config):
     )
 
     # Wait for multi-read deployment
-    multi_read_wait_kwargs = {
+    multi_read_wait_kwargs: dict[str, Any] = {
         "transaction_hash": multi_read_deploy_tx_hash,
         "wait_until": "finalized",
     }
@@ -148,9 +151,9 @@ def test_multi_read_erc20(chain_config):
     assert tx_execution_succeeded(multi_read_deploy_receipt)
 
     # Extract multi-read contract address
-    multi_read_contract_address = multi_read_deploy_receipt
-    for key in chain_config["contract_address_path"]:
-        multi_read_contract_address = multi_read_contract_address[key]
+    multi_read_contract_address = contract_address_at(
+        multi_read_deploy_receipt, chain_config["contract_address_path"]
+    )
 
     # Update balances for doge account
     update_balances_doge_tx_hash = client_doge.write_contract(
@@ -163,7 +166,7 @@ def test_multi_read_erc20(chain_config):
     )
 
     # Wait for update_token_balances transaction
-    update_balances_doge_wait_kwargs = {
+    update_balances_doge_wait_kwargs: dict[str, Any] = {
         "transaction_hash": update_balances_doge_tx_hash,
         "wait_until": "finalized",
     }
@@ -198,7 +201,7 @@ def test_multi_read_erc20(chain_config):
     )
 
     # Wait for update_token_balances transaction
-    update_balances_shiba_wait_kwargs = {
+    update_balances_shiba_wait_kwargs: dict[str, Any] = {
         "transaction_hash": update_balances_shiba_tx_hash,
         "wait_until": "finalized",
     }

@@ -1,8 +1,11 @@
+from typing import Any
+
 import pytest
 
-from genlayer_py import create_client, create_account
-from genlayer_py.chains import localnet
+from genlayer_py import create_account, create_client
 from genlayer_py.assertions import tx_execution_succeeded
+from genlayer_py.chains import localnet
+from genlayer_py.types.contracts import SimValidatorConfig
 
 CONTRACTS_DIR = "tests/e2e/contracts"
 
@@ -23,7 +26,7 @@ CONTRACTS_DIR = "tests/e2e/contracts"
 )
 def test_custom_validators(chain_config):
     # Create account based on chain requirements
-    validators = [
+    validators: list[SimValidatorConfig] = [
         {
             "stake": 50,
             "provider": "openai",
@@ -54,16 +57,19 @@ def test_custom_validators(chain_config):
 
     client = create_client(chain=chain_config["chain"], account=account)
 
-    with open(f"{CONTRACTS_DIR}/wizard_of_coin.py", "r") as f:
+    with open(f"{CONTRACTS_DIR}/wizard_of_coin.py") as f:
         code = f.read()
 
     # Deploy Contract
     deploy_tx_hash = client.deploy_contract(
-        code=code, account=account, args=[True], sim_config={"validators": validators}
+        code=code,
+        account=account,
+        args=[True],
+        sim_config={"validators": validators},
     )
 
     # Wait for transaction with retries if specified
-    wait_kwargs = {
+    wait_kwargs: dict[str, Any] = {
         "transaction_hash": deploy_tx_hash,
     }
     if chain_config["retries"]:

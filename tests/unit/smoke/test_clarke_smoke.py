@@ -6,8 +6,8 @@ import pytest
 from web3 import Web3
 
 from genlayer_py.chains.testnet_clarke import (
-    testnet_clarke,
     CONSENSUS_MAIN_CONTRACT,
+    testnet_clarke,
 )
 from genlayer_py.client import create_client
 

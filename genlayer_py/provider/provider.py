@@ -1,10 +1,18 @@
+import time
+from typing import Any
+
+import requests
 from web3.providers import BaseProvider
 from web3.types import RPCEndpoint, RPCResponse
-from typing import Any, Union, List
-from requests import HTTPError
-import requests
+
 from genlayer_py.exceptions import GenLayerError
-import time
+
+
+def rpc_result(response: RPCResponse) -> Any:
+    """Raises ``GenLayerError`` if a successful response carries no ``result``."""
+    if "result" not in response:
+        raise GenLayerError("RPC response has no result")
+    return response["result"]
 
 
 class GenLayerProvider(BaseProvider):
@@ -18,8 +26,8 @@ class GenLayerProvider(BaseProvider):
 
     def make_request(
         self,
-        method: Union[RPCEndpoint, str],
-        params: List[Any],
+        method: RPCEndpoint | str,
+        params: list[Any],
     ) -> RPCResponse:
         payload = {
             "jsonrpc": "2.0",
@@ -37,7 +45,7 @@ class GenLayerProvider(BaseProvider):
                 },
             )
         except requests.exceptions.RequestException as err:
-            raise GenLayerError(f"Request to {self.url} failed: {str(err)}") from err
+            raise GenLayerError(f"Request to {self.url} failed: {err!s}") from err
         try:
             resp = response.json()
         except ValueError as err:
@@ -52,7 +60,7 @@ class GenLayerProvider(BaseProvider):
         self._raise_on_error(resp, method)
         return resp
 
-    def _raise_on_error(self, resp: dict, ctx: str) -> None:
+    def _raise_on_error(self, resp: dict[str, Any], ctx: str) -> None:
         if resp.get("error"):
             err = resp.get("error", {})
             raise GenLayerError(

@@ -9,11 +9,12 @@ wallet contract — not the operator EOA — per the on-chain sender check.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, List, Optional, Union
+from typing import TYPE_CHECKING, Any
 
 from eth_account.signers.local import LocalAccount
 from eth_typing import Address, ChecksumAddress
 from hexbytes import HexBytes
+from web3.types import TxParams, Wei
 
 from genlayer_py.consensus.abi import ADDRESS_MANAGER_ABI
 from genlayer_py.exceptions import GenLayerError
@@ -28,7 +29,7 @@ if TYPE_CHECKING:
     from genlayer_py.client import GenLayerClient
 
 
-AddressLike = Union[Address, ChecksumAddress, str]
+AddressLike = Address | ChecksumAddress | str
 
 ZERO_ADDRESS = "0x0000000000000000000000000000000000000000"
 
@@ -39,7 +40,7 @@ ZERO_ADDRESS = "0x0000000000000000000000000000000000000000"
 VALIDATORS_JOINED_PAGE_SIZE = 64
 
 
-def _require_staking(self: "GenLayerClient") -> ChecksumAddress:
+def _require_staking(self: GenLayerClient) -> ChecksumAddress:
     if self.chain.staking_contract is None:
         raise GenLayerError(
             "staking_contract not configured for this chain — set chain.staking_contract"
@@ -47,17 +48,17 @@ def _require_staking(self: "GenLayerClient") -> ChecksumAddress:
     return self.w3.to_checksum_address(self.chain.staking_contract["address"])
 
 
-def _staking(self: "GenLayerClient"):
+def _staking(self: GenLayerClient):
     return self.w3.eth.contract(address=_require_staking(self), abi=STAKING_ABI)
 
 
-def _wallet(self: "GenLayerClient", validator: AddressLike):
+def _wallet(self: GenLayerClient, validator: AddressLike):
     return self.w3.eth.contract(
         address=self.w3.to_checksum_address(validator), abi=VALIDATOR_WALLET_ABI
     )
 
 
-def _sender(self: "GenLayerClient", account: Optional[LocalAccount]) -> LocalAccount:
+def _sender(self: GenLayerClient, account: LocalAccount | None) -> LocalAccount:
     acct = account or self.local_account
     if acct is None:
         raise GenLayerError("No account provided and client has no local_account")
@@ -65,28 +66,29 @@ def _sender(self: "GenLayerClient", account: Optional[LocalAccount]) -> LocalAcc
 
 
 def _send(
-    self: "GenLayerClient",
+    self: GenLayerClient,
     account: LocalAccount,
-    tx: dict,
+    tx: TxParams,
 ) -> HexBytes:
     """Sign and broadcast a prepared transaction dict."""
-    signed = account.sign_transaction(tx)
+    # eth_account types the dict narrower than web3's TxParams
+    signed = account.sign_transaction(tx)  # pyright: ignore[reportArgumentType]
     return self.w3.eth.send_raw_transaction(signed.raw_transaction)
 
 
 def _build(
-    self: "GenLayerClient",
+    self: GenLayerClient,
     account: LocalAccount,
     to: ChecksumAddress,
     data: bytes,
     value: int = 0,
-    gas: Optional[int] = None,
-) -> dict:
-    tx = {
+    gas: int | None = None,
+) -> TxParams:
+    tx: TxParams = {
         "from": account.address,
         "to": to,
         "data": data,
-        "value": value,
+        "value": Wei(value),
         "nonce": self.w3.eth.get_transaction_count(account.address),
         "chainId": self.chain.id,
     }
@@ -99,21 +101,21 @@ def _build(
 # ─── read methods ─────────────────────────────────────────────────────
 
 
-def epoch(self: "GenLayerClient") -> int:
+def epoch(self: GenLayerClient) -> int:
     return _staking(self).functions.epoch().call()
 
 
-def active_validators(self: "GenLayerClient") -> List[ChecksumAddress]:
+def active_validators(self: GenLayerClient) -> list[ChecksumAddress]:
     """Return validators that are currently eligible for protocol duties."""
     return _staking(self).functions.selectableValidators().call()
 
 
-def active_validators_count(self: "GenLayerClient") -> int:
+def active_validators_count(self: GenLayerClient) -> int:
     """Return the number of validators currently eligible for duties."""
     return _staking(self).functions.selectableValidatorsCount().call()
 
 
-def joined_validators(self: "GenLayerClient") -> List[ChecksumAddress]:
+def joined_validators(self: GenLayerClient) -> list[ChecksumAddress]:
     """Return every validator wallet in the append-only joined registry."""
     # The joined registry can contain 1,543 entries, so read it in slices. The
     # count is read first so a registry that grows underneath the walk cannot
@@ -121,7 +123,7 @@ def joined_validators(self: "GenLayerClient") -> List[ChecksumAddress]:
     staking = _staking(self)
     total = staking.functions.validatorsJoinedCount().call()
 
-    validators: List[ChecksumAddress] = []
+    validators: list[ChecksumAddress] = []
     for start in range(0, total, VALIDATORS_JOINED_PAGE_SIZE):
         page = staking.functions.getValidatorsJoined(
             start, VALIDATORS_JOINED_PAGE_SIZE
@@ -133,12 +135,12 @@ def joined_validators(self: "GenLayerClient") -> List[ChecksumAddress]:
     return [v for v in validators if v != ZERO_ADDRESS]
 
 
-def joined_validators_count(self: "GenLayerClient") -> int:
+def joined_validators_count(self: GenLayerClient) -> int:
     """Return the size of the append-only joined validator registry."""
     return _staking(self).functions.validatorsJoinedCount().call()
 
 
-def is_validator(self: "GenLayerClient", address: AddressLike) -> bool:
+def is_validator(self: GenLayerClient, address: AddressLike) -> bool:
     return (
         _staking(self)
         .functions.isValidator(self.w3.to_checksum_address(address))
@@ -146,7 +148,7 @@ def is_validator(self: "GenLayerClient", address: AddressLike) -> bool:
     )
 
 
-def get_validator_info(self: "GenLayerClient", validator: AddressLike) -> dict:
+def get_validator_info(self: GenLayerClient, validator: AddressLike) -> tuple[Any, ...]:
     """Returns the raw validatorView struct for a validator wallet."""
     return (
         _staking(self)
@@ -156,9 +158,8 @@ def get_validator_info(self: "GenLayerClient", validator: AddressLike) -> dict:
 
 
 def get_stake_info(
-    self: "GenLayerClient", delegator: AddressLike, validator: AddressLike
-) -> tuple:
-    """Returns (shares, stake) for a delegator on a specific validator."""
+    self: GenLayerClient, delegator: AddressLike, validator: AddressLike
+) -> int:
     return (
         _staking(self)
         .functions.stakeOf(
@@ -170,16 +171,16 @@ def get_stake_info(
 
 
 def banned_validators(
-    self: "GenLayerClient", start_index: int = 0, size: int = 100
-) -> List[ChecksumAddress]:
+    self: GenLayerClient, start_index: int = 0, size: int = 100
+) -> list[ChecksumAddress]:
     return _staking(self).functions.banned(start_index, size).call()
 
 
-def validator_min_stake(self: "GenLayerClient") -> int:
+def validator_min_stake(self: GenLayerClient) -> int:
     return _staking(self).functions.validatorMinStake().call()
 
 
-def delegator_min_stake(self: "GenLayerClient") -> int:
+def delegator_min_stake(self: GenLayerClient) -> int:
     return _staking(self).functions.delegatorMinStake().call()
 
 
@@ -187,8 +188,8 @@ def delegator_min_stake(self: "GenLayerClient") -> int:
 
 
 def get_validator_join_context(
-    self: "GenLayerClient",
-    account: Optional[LocalAccount] = None,
+    self: GenLayerClient,
+    account: LocalAccount | None = None,
 ) -> OperatorRegistrationContext:
     """Return the factory-bound context required for a validator join proof."""
     sender = _sender(self, account)
@@ -208,11 +209,11 @@ def get_validator_join_context(
 
 
 def validator_join(
-    self: "GenLayerClient",
+    self: GenLayerClient,
     amount: int,
-    registration: Optional[OperatorRegistrationProof] = None,
-    account: Optional[LocalAccount] = None,
-    operator: Optional[AddressLike] = None,
+    registration: OperatorRegistrationProof | None = None,
+    account: LocalAccount | None = None,
+    operator: AddressLike | None = None,
 ) -> HexBytes:
     """Join with a proof-bound operator key and deploy a ValidatorWallet.
 
@@ -247,10 +248,10 @@ def validator_join(
 
 
 def validator_deposit(
-    self: "GenLayerClient",
+    self: GenLayerClient,
     validator: AddressLike,
     amount: int,
-    account: Optional[LocalAccount] = None,
+    account: LocalAccount | None = None,
 ) -> HexBytes:
     """Adds self-stake to an active validator position. Sent through
     the ValidatorWallet so that Staking sees msg.sender == wallet."""
@@ -264,10 +265,10 @@ def validator_deposit(
 
 
 def validator_exit(
-    self: "GenLayerClient",
+    self: GenLayerClient,
     validator: AddressLike,
     shares: int,
-    account: Optional[LocalAccount] = None,
+    account: LocalAccount | None = None,
 ) -> HexBytes:
     """Burns `shares` of a validator position. Routed through wallet."""
     sender = _sender(self, account)
@@ -278,9 +279,9 @@ def validator_exit(
 
 
 def validator_claim(
-    self: "GenLayerClient",
+    self: GenLayerClient,
     validator: AddressLike,
-    account: Optional[LocalAccount] = None,
+    account: LocalAccount | None = None,
 ) -> HexBytes:
     """Claims pending withdrawals on a validator. Staking accepts this
     from any caller (it just pays out to the validator wallet owner)."""
@@ -294,9 +295,9 @@ def validator_claim(
 
 
 def validator_prime(
-    self: "GenLayerClient",
+    self: GenLayerClient,
     validator: AddressLike,
-    account: Optional[LocalAccount] = None,
+    account: LocalAccount | None = None,
 ) -> HexBytes:
     """Primes a validator for the next epoch."""
     sender = _sender(self, account)
@@ -309,10 +310,10 @@ def validator_prime(
 
 
 def set_operator(
-    self: "GenLayerClient",
+    self: GenLayerClient,
     validator: AddressLike,
     operator: AddressLike,
-    account: Optional[LocalAccount] = None,
+    account: LocalAccount | None = None,
 ) -> HexBytes:
     """Explain how to migrate from the removed address-only rotation call."""
     raise GenLayerError(
@@ -324,7 +325,7 @@ def set_operator(
 
 
 def get_operator_transfer_context(
-    self: "GenLayerClient", validator: AddressLike
+    self: GenLayerClient, validator: AddressLike
 ) -> OperatorRegistrationContext:
     """Context for a rotation proof.
 
@@ -342,10 +343,10 @@ def get_operator_transfer_context(
 
 
 def initiate_operator_transfer(
-    self: "GenLayerClient",
+    self: GenLayerClient,
     validator: AddressLike,
     registration: OperatorRegistrationProof,
-    account: Optional[LocalAccount] = None,
+    account: LocalAccount | None = None,
 ) -> HexBytes:
     """Starts the two-step operator rotation. Owner only.
 
@@ -370,9 +371,9 @@ def initiate_operator_transfer(
 
 
 def complete_operator_transfer(
-    self: "GenLayerClient",
+    self: GenLayerClient,
     validator: AddressLike,
-    account: Optional[LocalAccount] = None,
+    account: LocalAccount | None = None,
 ) -> HexBytes:
     """Finalises a pending rotation. Callable by the wallet owner or the
     pending operator, once the factory's operatorTransferDelay has elapsed."""
@@ -384,9 +385,9 @@ def complete_operator_transfer(
 
 
 def cancel_operator_transfer(
-    self: "GenLayerClient",
+    self: GenLayerClient,
     validator: AddressLike,
-    account: Optional[LocalAccount] = None,
+    account: LocalAccount | None = None,
 ) -> HexBytes:
     """Abandons a pending rotation, leaving the current operator in place."""
     sender = _sender(self, account)
@@ -396,7 +397,9 @@ def cancel_operator_transfer(
     return _send(self, sender, tx)
 
 
-def get_pending_operator(self: "GenLayerClient", validator: AddressLike) -> dict:
+def get_pending_operator(
+    self: GenLayerClient, validator: AddressLike
+) -> dict[str, Any]:
     """Pending operator and when its transfer was initiated (0 when none)."""
     wallet = _wallet(self, validator)
     operator, initiated_at = wallet.functions.getPendingOperator().call()
@@ -407,10 +410,10 @@ def get_pending_operator(self: "GenLayerClient", validator: AddressLike) -> dict
 
 
 def set_identity(
-    self: "GenLayerClient",
+    self: GenLayerClient,
     validator: AddressLike,
     moniker: str,
-    account: Optional[LocalAccount] = None,
+    account: LocalAccount | None = None,
 ) -> HexBytes:
     """Sets the public moniker for a validator wallet."""
     sender = _sender(self, account)
@@ -421,10 +424,10 @@ def set_identity(
 
 
 def delegator_join(
-    self: "GenLayerClient",
+    self: GenLayerClient,
     validator: AddressLike,
     amount: int,
-    account: Optional[LocalAccount] = None,
+    account: LocalAccount | None = None,
 ) -> HexBytes:
     """Delegates `amount` GEN to a validator."""
     sender = _sender(self, account)
@@ -437,10 +440,10 @@ def delegator_join(
 
 
 def delegator_exit(
-    self: "GenLayerClient",
+    self: GenLayerClient,
     validator: AddressLike,
     shares: int,
-    account: Optional[LocalAccount] = None,
+    account: LocalAccount | None = None,
 ) -> HexBytes:
     """Burns `shares` of a delegator position on a specific validator."""
     sender = _sender(self, account)
@@ -453,9 +456,9 @@ def delegator_exit(
 
 
 def delegator_claim(
-    self: "GenLayerClient",
+    self: GenLayerClient,
     validator: AddressLike,
-    account: Optional[LocalAccount] = None,
+    account: LocalAccount | None = None,
 ) -> HexBytes:
     """Claims pending delegator withdrawals from a validator."""
     sender = _sender(self, account)

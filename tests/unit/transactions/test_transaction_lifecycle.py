@@ -1,16 +1,20 @@
+from types import SimpleNamespace
+from typing import cast
+
+import pytest
+from eth_typing import HexStr
+
 import genlayer_py
 import genlayer_py.types as public_types
-import pytest
-from types import SimpleNamespace
-
 from genlayer_py.chains import localnet
+from genlayer_py.client import GenLayerClient
 from genlayer_py.transactions.actions import get_transaction
 from genlayer_py.types.transactions import (
+    PROTOCOL_TRANSACTION_STATUS_NUMBER_TO_NAME,
     CanceledTransactionLifecycle,
     DecidedTransactionLifecycle,
     FinalizedTransactionLifecycle,
     ProcessingTransactionLifecycle,
-    PROTOCOL_TRANSACTION_STATUS_NUMBER_TO_NAME,
     ProtocolTransactionStatus,
     ResolutionAction,
     ResolutionSource,
@@ -110,15 +114,18 @@ def test_raw_protocol_types_are_advanced_only():
 def test_local_transaction_runtime_exposes_only_public_lifecycle(
     raw_transaction, expected
 ):
-    client = SimpleNamespace(
-        chain=SimpleNamespace(id=localnet.id),
-        provider=SimpleNamespace(
-            make_request=lambda method, params: {"result": dict(raw_transaction)}
+    client = cast(
+        GenLayerClient,
+        SimpleNamespace(
+            chain=SimpleNamespace(id=localnet.id),
+            provider=SimpleNamespace(
+                make_request=lambda method, params: {"result": dict(raw_transaction)}
+            ),
         ),
     )
 
-    transaction = get_transaction(client, "0x" + "ab" * 32)
+    transaction = get_transaction(client, HexStr("0x" + "ab" * 32))
 
-    assert transaction["lifecycle"] == expected
+    assert transaction.get("lifecycle") == expected
     assert "status" not in transaction
     assert "status_name" not in transaction

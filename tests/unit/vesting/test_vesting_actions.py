@@ -6,13 +6,15 @@ helpers use mocked contract calls instead of a live node.
 """
 
 from types import SimpleNamespace
+from typing import cast
 from unittest.mock import Mock
 
-from eth_utils import keccak
 import pytest
+from eth_utils.crypto import keccak
 from web3 import Web3
 
 import genlayer_py.vesting.actions as vesting_actions
+from genlayer_py.client import GenLayerClient
 from genlayer_py.vesting.abi import VESTING_ABI
 
 VESTING_ADDR = "0x1111111111111111111111111111111111111111"
@@ -78,7 +80,10 @@ def _make_client():
         sign_transaction=Mock(return_value=signed),
     )
     chain = SimpleNamespace(id=61999)
-    return SimpleNamespace(chain=chain, local_account=local_account, w3=w3)
+    return cast(
+        GenLayerClient,
+        SimpleNamespace(chain=chain, local_account=local_account, w3=w3),
+    )
 
 
 def _last_tx(client):

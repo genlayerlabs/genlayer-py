@@ -1,9 +1,10 @@
 import collections.abc
 import typing
 
-from . import consts
 from genlayer_py.exceptions import GenLayerError
 from genlayer_py.types import CalldataAddress
+
+from . import consts
 
 
 class DecodingError(GenLayerError, ValueError):
@@ -11,14 +12,14 @@ class DecodingError(GenLayerError, ValueError):
 
 
 type Decoded = (
-    None
-    | int
+    int
     | CalldataAddress
     | bool
     | str
     | bytes
     | list[Decoded]
     | dict[str, Decoded]
+    | None
 )
 """
 Type that represents what type is coerced to after ``decode . encode``
@@ -84,28 +85,25 @@ def decode(
         code = code >> 3
         if typ == consts.TYPE_PINT:
             return code
-        elif typ == consts.TYPE_NINT:
+        if typ == consts.TYPE_NINT:
             return -code - 1
-        elif typ == consts.TYPE_BYTES:
+        if typ == consts.TYPE_BYTES:
             return memview2bytes(fetch_mem(code))
-        elif typ == consts.TYPE_STR:
+        if typ == consts.TYPE_STR:
             return fetch_str(code)
-        elif typ == consts.TYPE_ARR:
+        if typ == consts.TYPE_ARR:
             ret_arr = []
             for _i in range(code):
                 ret_arr.append(impl())
             return ret_arr
-        elif typ == consts.TYPE_MAP:
+        if typ == consts.TYPE_MAP:
             ret_dict: dict[str, typing.Any] = {}
             prev = None
             for _i in range(code):
                 le = read_uleb128()
                 key = fetch_str(le)
-                if prev is not None:
-                    if prev >= key:
-                        raise DecodingError(
-                            f"unordered calldata keys: `{prev}` >= `{key}`"
-                        )
+                if prev is not None and prev >= key:
+                    raise DecodingError(f"unordered calldata keys: `{prev}` >= `{key}`")
                 prev = key
                 if key in ret_dict:
                     raise DecodingError(f"duplicate calldata map key `{key}`")

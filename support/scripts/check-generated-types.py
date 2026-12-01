@@ -4,20 +4,21 @@ Run with an isolated environment containing the built wheel and mypy.
 Run explicitly with: uv run pytest tests/packaging -m packaging
 """
 
-from pathlib import Path
 import subprocess
 import sys
 import tempfile
+from pathlib import Path
 
 import genlayer_py
 from genlayer_py.contracts.codegen import generate_contract_types
+from genlayer_py.types import ContractSchema
 
 package = Path(genlayer_py.__file__).parent.resolve()
 repository = Path(__file__).resolve().parents[2]
 assert not package.is_relative_to(repository), "Install the wheel, not the source tree"
 assert (package / "py.typed").is_file(), "Wheel is missing the PEP 561 marker"
 
-schema = {
+schema: ContractSchema = {
     "ctor": {"params": [], "kwparams": {}},
     "methods": {
         "get_user": {
@@ -49,7 +50,7 @@ def read(storage: Storage, owner: CalldataAddress) -> str:
 """
     (root / "valid.py").write_text(valid)
     command = [sys.executable, "-m", "mypy", "--strict", "--no-incremental"]
-    subprocess.run(command + ["storage_types.py", "valid.py"], cwd=root, check=True)
+    subprocess.run([*command, "storage_types.py", "valid.py"], cwd=root, check=True)
     invalid = """from storage_types import Storage
 from genlayer_py.types.calldata import CalldataAddress
 
@@ -61,7 +62,7 @@ def read(storage: Storage, owner: CalldataAddress) -> None:
 """
     (root / "invalid.py").write_text(invalid)
     result = subprocess.run(
-        command + ["invalid.py"], cwd=root, text=True, capture_output=True
+        [*command, "invalid.py"], cwd=root, text=True, capture_output=True
     )
     print(result.stdout, end="")
     assert result.returncode == 1, result.stderr

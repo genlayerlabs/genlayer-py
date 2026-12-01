@@ -1,9 +1,11 @@
 from __future__ import annotations
 
-from genlayer_py.exceptions import GenLayerError
-from .utils import is_studio_chain
+from typing import TYPE_CHECKING, cast
 
-from typing import TYPE_CHECKING
+from genlayer_py.exceptions import GenLayerError
+from genlayer_py.types import ContractInfo
+
+from .utils import is_studio_chain
 
 if TYPE_CHECKING:
     from genlayer_py.client import GenLayerClient
@@ -39,7 +41,8 @@ def initialize_consensus_smart_contract(
                 "ConsensusMain response did not include a valid contract"
             )
 
-        self.chain.consensus_main_contract = result
+        # Untyped RPC JSON with address and abi checked above; kept as-is
+        self.chain.consensus_main_contract = cast(ContractInfo, result)
         setattr(self.chain, "__consensus_abi_fetched_from_rpc", True)
     except Exception:
         # Some local simulators do not expose sim_getConsensusContract.

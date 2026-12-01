@@ -36,7 +36,8 @@
 #
 # Checks before a release commit (each one refuses on failure):
 #   - origin is this repository; on vX.Y-dev, clean, HEAD equal to origin
-#   - A green Tests workflow run exists for that exact commit
+#   - Every Tests run from a push of that exact commit is green; PR runs are
+#     ignored, since one failed by a since-fixed PR title stays red
 #   - The requested version matches what the commit history produces and
 #     is newer than the version already in pyproject.toml
 #   - For a final: origin/vX.Y exists and is an ancestor of HEAD
@@ -137,7 +138,7 @@ is_release_commit() {
 
 require_green_tests() {
   local sha="$1" conclusions verdict
-  conclusions="$(gh run list -R "$REPO" --workflow "$TESTS_WORKFLOW" --commit "$sha" --limit 100 \
+  conclusions="$(gh run list -R "$REPO" --workflow "$TESTS_WORKFLOW" --event push --commit "$sha" --limit 100 \
     --json status,conclusion \
     --jq '.[] | if .status == "completed" then .conclusion else "pending" end' 2>/dev/null || true)"
   # shellcheck disable=SC2086

@@ -44,7 +44,7 @@ def _clean(target: str) -> str:
 
 
 def _is_local(t: str) -> bool:
-    if not t or t.startswith("#") or t.startswith("//"):
+    if not t or t.startswith(("#", "//")):
         return False
     return not _SCHEME.match(t)
 

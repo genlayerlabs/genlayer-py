@@ -1,6 +1,7 @@
 import pytest
 
 from genlayer_py.transactions.fees import (
+    FeePolicyQuote,
     build_estimated_fees_options_from_simulation,
     observed_simulation_fee_usage,
     transaction_fee_estimate_from_studio_estimate,
@@ -16,7 +17,7 @@ RC11_EXPECTED_BUDGET = 94_623_000_000_000
 RC11_DOUBLE_COUNTED_BUDGET = 188_707_800_000_000
 
 
-def _policy(floor: int = FLOOR) -> dict:
+def _policy(floor: int = FLOOR) -> FeePolicyQuote:
     return {
         "enabled": True,
         "genPerTimeUnit": 10,
@@ -60,7 +61,9 @@ def test_rc11_simulation_preset_uses_corrected_execution_budget():
         {"simulation": _rc11_simulation()}, _policy()
     )
 
-    assert preset["estimateOptions"]["executionBudgetPerRound"] == RC11_EXPECTED_BUDGET
+    assert (
+        preset["estimateOptions"].get("executionBudgetPerRound") == RC11_EXPECTED_BUDGET
+    )
 
 
 def test_rc11_studio_estimate_reports_corrected_observed_budget():
@@ -89,6 +92,7 @@ def test_rc11_studio_estimate_reports_corrected_observed_budget():
     )
 
     assert estimate is not None
+    assert "observed" in estimate
     assert estimate["distribution"]["executionBudgetPerRound"] == (RC11_EXPECTED_BUDGET)
     assert estimate["observed"]["recommendedExecutionBudgetPerRound"] == (
         RC11_EXPECTED_BUDGET

@@ -1,6 +1,7 @@
 from unittest.mock import patch
-from genlayer_py.client.client import GenLayerClient, create_client
+
 from genlayer_py.chains import localnet
+from genlayer_py.client.client import GenLayerClient, create_client
 
 
 def test_create_client_default():

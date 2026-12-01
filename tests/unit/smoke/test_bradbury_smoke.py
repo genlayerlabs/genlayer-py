@@ -3,15 +3,15 @@ Smoke tests to verify Bradbury testnet chain configuration and RPC connectivity.
 """
 
 import pytest
+from eth_typing import Hash32
 from web3 import Web3
 
 from genlayer_py.chains.testnet_bradbury import (
-    testnet_bradbury,
-    TESTNET_JSON_RPC_URL,
-    CONSENSUS_MAIN_CONTRACT,
     CONSENSUS_DATA_CONTRACT,
+    CONSENSUS_MAIN_CONTRACT,
+    TESTNET_JSON_RPC_URL,
+    testnet_bradbury,
 )
-from genlayer_py.types.transactions import GenLayerRawTransaction
 from genlayer_py.client import create_client
 
 
@@ -108,12 +108,14 @@ class TestBradburyTransactionRead:
         """Use the actual SDK client to fetch a known finalized tx and verify tx_execution_result."""
         client = create_client(chain=testnet_bradbury)
         tx = client.get_transaction(
-            transaction_hash=bytes.fromhex(
-                "1ec24f069f8dd00c63e822d1fe969681d9199d5f2268470d9e8a8ed191055564"
+            transaction_hash=Hash32(
+                bytes.fromhex(
+                    "1ec24f069f8dd00c63e822d1fe969681d9199d5f2268470d9e8a8ed191055564"
+                )
             )
         )
-        assert tx["tx_execution_result"] in [0, 1, 2, 3, 4, 5]
-        assert tx["tx_execution_result_name"] in [
+        assert tx.get("tx_execution_result") in [0, 1, 2, 3, 4, 5]
+        assert tx.get("tx_execution_result_name") in [
             "NOT_VOTED",
             "FINISHED_WITH_RETURN",
             "FINISHED_WITH_ERROR",
@@ -121,20 +123,23 @@ class TestBradburyTransactionRead:
             "NONDET_DISAGREE",
             "DETERMINISTIC_VIOLATION",
         ]
+        assert "lifecycle" in tx
         assert tx["lifecycle"]["state"] in {
             "processing",
             "decided",
             "finalized",
             "canceled",
         }
-        assert tx["result_name"] is not None
+        assert tx.get("result_name") is not None
 
     def test_get_transaction_includes_messages(self):
         """Verify messages array is present on decoded transaction."""
         client = create_client(chain=testnet_bradbury)
         tx = client.get_transaction(
-            transaction_hash=bytes.fromhex(
-                "1ec24f069f8dd00c63e822d1fe969681d9199d5f2268470d9e8a8ed191055564"
+            transaction_hash=Hash32(
+                bytes.fromhex(
+                    "1ec24f069f8dd00c63e822d1fe969681d9199d5f2268470d9e8a8ed191055564"
+                )
             )
         )
         assert "messages" in tx
@@ -144,8 +149,10 @@ class TestBradburyTransactionRead:
         """Verify get_triggered_transaction_ids returns a list."""
         client = create_client(chain=testnet_bradbury)
         result = client.get_triggered_transaction_ids(
-            transaction_hash=bytes.fromhex(
-                "1ec24f069f8dd00c63e822d1fe969681d9199d5f2268470d9e8a8ed191055564"
+            transaction_hash=Hash32(
+                bytes.fromhex(
+                    "1ec24f069f8dd00c63e822d1fe969681d9199d5f2268470d9e8a8ed191055564"
+                )
             )
         )
         assert isinstance(result, list)

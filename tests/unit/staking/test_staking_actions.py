@@ -7,14 +7,16 @@ ci-core-e2e-runner tooling suite instead, since it needs a live node.
 """
 
 from types import SimpleNamespace
+from typing import cast
 from unittest.mock import Mock
 
-from eth_abi import decode as abi_decode
-from eth_utils import keccak
 import pytest
+from eth_abi.abi import decode as abi_decode
+from eth_utils.crypto import keccak
 from web3 import Web3
 
 import genlayer_py.staking.actions as staking_actions
+from genlayer_py.client import GenLayerClient
 from genlayer_py.exceptions import GenLayerError
 from genlayer_py.staking.abi import STAKING_ABI, VALIDATOR_WALLET_ABI
 from genlayer_py.staking.operator_registration import (
@@ -22,12 +24,14 @@ from genlayer_py.staking.operator_registration import (
     OperatorRegistrationProof,
 )
 
-STAKING_ADDR = "0x1111111111111111111111111111111111111111"
-WALLET_ADDR = "0x2222222222222222222222222222222222222222"
-SENDER_ADDR = "0x3333333333333333333333333333333333333333"
-OTHER_ADDR = "0x4444444444444444444444444444444444444444"
-ADDRESS_MANAGER_ADDR = "0x5555555555555555555555555555555555555555"
-FACTORY_ADDR = "0x6666666666666666666666666666666666666666"
+STAKING_ADDR = Web3.to_checksum_address("0x1111111111111111111111111111111111111111")
+WALLET_ADDR = Web3.to_checksum_address("0x2222222222222222222222222222222222222222")
+SENDER_ADDR = Web3.to_checksum_address("0x3333333333333333333333333333333333333333")
+OTHER_ADDR = Web3.to_checksum_address("0x4444444444444444444444444444444444444444")
+ADDRESS_MANAGER_ADDR = Web3.to_checksum_address(
+    "0x5555555555555555555555555555555555555555"
+)
+FACTORY_ADDR = Web3.to_checksum_address("0x6666666666666666666666666666666666666666")
 
 # 4-byte selectors for the function signatures we rely on.
 SEL_VALIDATOR_JOIN = keccak(text="validatorJoin(uint256[2],bytes)")[:4].hex()
@@ -67,7 +71,14 @@ def _make_client():
         id=61999,
         staking_contract={"address": STAKING_ADDR, "abi": STAKING_ABI},
     )
-    return SimpleNamespace(chain=chain, local_account=local_account, w3=w3)
+    return cast(
+        GenLayerClient,
+        SimpleNamespace(chain=chain, local_account=local_account, w3=w3),
+    )
+
+
+def _sign_transaction(client) -> Mock:
+    return client.local_account.sign_transaction
 
 
 def _last_tx(client):
@@ -109,7 +120,7 @@ def test_validator_join_rejects_legacy_address_only_calls(kwargs):
     client = _make_client()
     with pytest.raises(GenLayerError, match="OperatorRegistrationProof"):
         staking_actions.validator_join(self=client, amount=10, **kwargs)
-    client.local_account.sign_transaction.assert_not_called()
+    _sign_transaction(client).assert_not_called()
 
 
 def test_validator_join_rejects_proof_for_the_wrong_context(monkeypatch):
@@ -129,7 +140,7 @@ def test_validator_join_rejects_proof_for_the_wrong_context(monkeypatch):
         staking_actions.validator_join(
             self=client, amount=10, registration=REGISTRATION
         )
-    client.local_account.sign_transaction.assert_not_called()
+    _sign_transaction(client).assert_not_called()
 
 
 def test_validator_join_context_uses_factory_and_sender(monkeypatch):
@@ -142,13 +153,16 @@ def test_validator_join_context_uses_factory_and_sender(monkeypatch):
     address_manager = SimpleNamespace(
         functions=SimpleNamespace(getAddressNonZero=get_address)
     )
-    client = SimpleNamespace(
-        local_account=SimpleNamespace(address=SENDER_ADDR),
-        w3=SimpleNamespace(
-            to_checksum_address=Web3.to_checksum_address,
-            eth=SimpleNamespace(
-                chain_id=61999,
-                contract=Mock(return_value=address_manager),
+    client = cast(
+        GenLayerClient,
+        SimpleNamespace(
+            local_account=SimpleNamespace(address=SENDER_ADDR),
+            w3=SimpleNamespace(
+                to_checksum_address=Web3.to_checksum_address,
+                eth=SimpleNamespace(
+                    chain_id=61999,
+                    contract=Mock(return_value=address_manager),
+                ),
             ),
         ),
     )
@@ -184,7 +198,7 @@ def test_set_operator_fails_with_actionable_migration_without_sending():
         staking_actions.set_operator(
             self=client, validator=WALLET_ADDR, operator=OTHER_ADDR
         )
-    client.local_account.sign_transaction.assert_not_called()
+    _sign_transaction(client).assert_not_called()
 
 
 def test_delegator_join_targets_staking_with_value():

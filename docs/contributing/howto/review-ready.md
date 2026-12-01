@@ -10,8 +10,9 @@ What a change must satisfy before review, checked against the diff and shell
 
 ## Proof
 
-3. Run locally everything that can run locally: `uv lock --check` and the [unit suite](testing.md#unit), plus the smoke
-   or contract e2e tests the change touches. Use CI only for what cannot run locally
+3. Run locally everything that can run locally: `uv lock --check`, `uv run pre-commit run --all-files` and the
+   [unit suite](testing.md#unit), plus the smoke or contract e2e tests the change touches. Use CI only for what cannot
+   run locally
 4. Map the diff to its tests and run all of them. A bug fix has a test that fails without it
 
 Report a suite that did not run as unrun, never as passed

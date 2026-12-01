@@ -8,6 +8,11 @@ A line is a pair of branches: `vX.Y-dev` for integration and `vX.Y` for finals. 
 1. Cut `vX.Y-dev` from the dev branch of the line before it
 2. Create `vX.Y` at a commit already in `vX.Y-dev`, for example the one it was cut from. The promotion PR needs it as
    its base, and the `E2E Tests` ruleset does not apply to creating a branch
+3. On `vX.Y-dev`, set the version in `pyproject.toml` to the newest final of the previous line, run `uv lock` and
+   commit it as `build: report <version> until the first X.Y release`. The branch otherwise reports the RC it was cut
+   at, which fails the `genlayer-py>=<final>` minimum of dependents such as genlayer-testing-suite, so E2E cannot
+   install them against it. Repeat whenever the previous line ships a final until this line releases. It is the only
+   hand edit of the version: the first release commit replaces it
 
 ## 2. Enroll in E2E
 

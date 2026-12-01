@@ -1,10 +1,13 @@
-import pytest
 import os
+from typing import Any
+
+import pytest
 from dotenv import load_dotenv
 
-from genlayer_py import create_client, create_account
-from genlayer_py.chains import localnet, studionet, testnet_bradbury
+from genlayer_py import create_account, create_client
 from genlayer_py.assertions import tx_execution_succeeded
+from genlayer_py.chains import localnet, studionet, testnet_bradbury
+from tests.e2e.helpers import as_dict, contract_address_at
 
 # Load environment variables from .env file
 load_dotenv()
@@ -55,7 +58,7 @@ def test_football_prediction_market(chain_config):
 
     client = create_client(chain=chain_config["chain"], account=account)
 
-    with open(f"{CONTRACTS_DIR}/football_prediction_market.py", "r") as f:
+    with open(f"{CONTRACTS_DIR}/football_prediction_market.py") as f:
         code = f.read()
 
     # Deploy Contract
@@ -64,7 +67,7 @@ def test_football_prediction_market(chain_config):
     )
 
     # Wait for transaction with retries if specified
-    wait_kwargs = {
+    wait_kwargs: dict[str, Any] = {
         "transaction_hash": deploy_tx_hash,
         "wait_until": "finalized",
     }
@@ -77,9 +80,9 @@ def test_football_prediction_market(chain_config):
     assert tx_execution_succeeded(deploy_receipt)
 
     # Extract contract address based on chain-specific path
-    contract_address = deploy_receipt
-    for key in chain_config["contract_address_path"]:
-        contract_address = contract_address[key]
+    contract_address = contract_address_at(
+        deploy_receipt, chain_config["contract_address_path"]
+    )
 
     # Resolve match
     resolve_tx_hash = client.write_contract(
@@ -89,7 +92,7 @@ def test_football_prediction_market(chain_config):
     )
 
     # Wait for resolve transaction with retries if specified
-    resolve_wait_kwargs = {
+    resolve_wait_kwargs: dict[str, Any] = {
         "transaction_hash": resolve_tx_hash,
         "wait_until": "finalized",
     }
@@ -102,11 +105,13 @@ def test_football_prediction_market(chain_config):
     assert tx_execution_succeeded(resolve_receipt)
 
     # Get Updated State
-    contract_state_2 = client.read_contract(
-        address=contract_address,
-        function_name="get_resolution_data",
+    contract_state_2 = as_dict(
+        client.read_contract(
+            address=contract_address,
+            function_name="get_resolution_data",
+        )
     )
 
     assert contract_state_2["winner"] == 1
     assert contract_state_2["score"] == "2:0"
-    assert contract_state_2["has_resolved"] == True
+    assert contract_state_2["has_resolved"] is True

@@ -1,10 +1,13 @@
-import pytest
 import os
+from typing import Any
+
+import pytest
 from dotenv import load_dotenv
 
-from genlayer_py import create_client, create_account
-from genlayer_py.chains import localnet, studionet, testnet_bradbury
+from genlayer_py import create_account, create_client
 from genlayer_py.assertions import tx_execution_succeeded
+from genlayer_py.chains import localnet, studionet, testnet_bradbury
+from tests.e2e.helpers import contract_address_at
 
 # Load environment variables from .env file
 load_dotenv()
@@ -55,7 +58,7 @@ def test_storage_interaction(chain_config):
 
     client = create_client(chain=chain_config["chain"], account=account)
 
-    with open(f"{CONTRACTS_DIR}/storage.py", "r") as f:
+    with open(f"{CONTRACTS_DIR}/storage.py") as f:
         code = f.read()
 
     initial_storage = "initial storage"
@@ -64,7 +67,7 @@ def test_storage_interaction(chain_config):
     )
 
     # Wait for transaction with retries if specified
-    wait_kwargs = {
+    wait_kwargs: dict[str, Any] = {
         "transaction_hash": deploy_tx_hash,
         "wait_until": "finalized",
     }
@@ -77,9 +80,9 @@ def test_storage_interaction(chain_config):
     assert tx_execution_succeeded(deploy_receipt)
 
     # Extract contract address based on chain-specific path
-    contract_address = deploy_receipt
-    for key in chain_config["contract_address_path"]:
-        contract_address = contract_address[key]
+    contract_address = contract_address_at(
+        deploy_receipt, chain_config["contract_address_path"]
+    )
 
     storage = client.read_contract(
         address=contract_address,
@@ -96,7 +99,7 @@ def test_storage_interaction(chain_config):
     )
 
     # Wait for write transaction with retries if specified
-    write_wait_kwargs = {
+    write_wait_kwargs: dict[str, Any] = {
         "transaction_hash": write_tx_hash,
         "wait_until": "finalized",
     }

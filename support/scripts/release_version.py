@@ -3,9 +3,9 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 import re
 import sys
+from dataclasses import dataclass
 
 _VERSION_PATTERN = re.compile(
     r"^v?(?P<major>0|[1-9][0-9]*)\."

@@ -22,7 +22,7 @@ BREAKING CHANGE: <what breaks and how to migrate>
 6. **Body** — why, not what; the diff already says what
 
 The `commit-msg` hook, see [setup.md](setup.md#git-hooks), checks the type, scope, gitmoji and subject length, and
-rejects AI attribution
+rejects AI attribution. CI runs the same check on every commit of a PR and on its title
 
 ## Types and the Version
 

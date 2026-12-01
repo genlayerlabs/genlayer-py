@@ -1,7 +1,7 @@
-from typing import Union
-from eth_hash.auto import keccak
 import base64
-from collections.abc import Sequence, Mapping, Buffer
+from collections.abc import Buffer, Mapping, Sequence
+
+from eth_hash.auto import keccak
 
 
 class CalldataAddress:
@@ -51,43 +51,43 @@ class CalldataAddress:
     def as_int(self) -> int:
         return int.from_bytes(self._as_bytes, "little", signed=False)
 
-    def __hash__(self):
+    def __hash__(self) -> int:
         return hash(self._as_bytes)
 
-    def __lt__(self, r):
+    def __lt__(self, r: "CalldataAddress") -> bool:
         assert isinstance(r, CalldataAddress)
         return self._as_bytes < r._as_bytes
 
-    def __le__(self, r):
+    def __le__(self, r: "CalldataAddress") -> bool:
         assert isinstance(r, CalldataAddress)
         return self._as_bytes <= r._as_bytes
 
-    def __eq__(self, r):
+    def __eq__(self, r: object) -> bool:
         if not isinstance(r, CalldataAddress):
             return False
         return self._as_bytes == r._as_bytes
 
-    def __ge__(self, r):
+    def __ge__(self, r: "CalldataAddress") -> bool:
         assert isinstance(r, CalldataAddress)
         return self._as_bytes >= r._as_bytes
 
-    def __gt__(self, r):
+    def __gt__(self, r: "CalldataAddress") -> bool:
         assert isinstance(r, CalldataAddress)
         return self._as_bytes > r._as_bytes
 
     def __repr__(self) -> str:
-        return "addr#" + "".join(["{:02x}".format(x) for x in self._as_bytes])
+        return "addr#" + "".join([f"{x:02x}" for x in self._as_bytes])
 
 
-CalldataEncodable = Union[
-    None,
-    bool,
-    str,
-    int,
-    bytes,
-    CalldataAddress,
-    Sequence["CalldataEncodable"],
-    Mapping[str, "CalldataEncodable"],
-]
+CalldataEncodable = (
+    bool
+    | str
+    | int
+    | bytes
+    | CalldataAddress
+    | Sequence["CalldataEncodable"]
+    | Mapping[str, "CalldataEncodable"]
+    | None
+)
 
-TransactionDataElement = Union[str, int, bool, bytes, CalldataAddress]
+TransactionDataElement = str | int | bool | bytes | CalldataAddress

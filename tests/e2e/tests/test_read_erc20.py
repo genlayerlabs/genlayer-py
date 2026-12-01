@@ -1,10 +1,13 @@
-import pytest
 import os
+from typing import Any
+
+import pytest
 from dotenv import load_dotenv
 
-from genlayer_py import create_client, create_account
-from genlayer_py.chains import localnet, studionet, testnet_bradbury
+from genlayer_py import create_account, create_client
 from genlayer_py.assertions import tx_execution_succeeded
+from genlayer_py.chains import localnet, studionet, testnet_bradbury
+from tests.e2e.helpers import contract_address_at
 
 # Load environment variables from .env file
 load_dotenv()
@@ -67,10 +70,10 @@ def test_read_erc20(chain_config):
     TOKEN_TOTAL_SUPPLY = 1000
 
     # Load contract codes
-    with open(f"{CONTRACTS_DIR}/llm_erc20.py", "r") as f:
+    with open(f"{CONTRACTS_DIR}/llm_erc20.py") as f:
         llm_erc20_code = f.read()
 
-    with open(f"{CONTRACTS_DIR}/read_erc20.py", "r") as f:
+    with open(f"{CONTRACTS_DIR}/read_erc20.py") as f:
         read_erc20_code = f.read()
 
     # Deploy LLM ERC20 Contract
@@ -79,7 +82,7 @@ def test_read_erc20(chain_config):
     )
 
     # Wait for LLM ERC20 deployment
-    llm_erc20_wait_kwargs = {
+    llm_erc20_wait_kwargs: dict[str, Any] = {
         "transaction_hash": llm_erc20_deploy_tx_hash,
         "wait_until": "finalized",
     }
@@ -92,9 +95,9 @@ def test_read_erc20(chain_config):
     assert tx_execution_succeeded(llm_erc20_deploy_receipt)
 
     # Extract LLM ERC20 contract address
-    llm_erc20_contract_address = llm_erc20_deploy_receipt
-    for key in chain_config["contract_address_path"]:
-        llm_erc20_contract_address = llm_erc20_contract_address[key]
+    llm_erc20_contract_address = contract_address_at(
+        llm_erc20_deploy_receipt, chain_config["contract_address_path"]
+    )
 
     last_contract_address = llm_erc20_contract_address
 
@@ -108,7 +111,7 @@ def test_read_erc20(chain_config):
         )
 
         # Wait for read_erc20 deployment
-        read_erc20_wait_kwargs = {
+        read_erc20_wait_kwargs: dict[str, Any] = {
             "transaction_hash": read_erc20_deploy_tx_hash,
             "wait_until": "finalized",
         }
@@ -121,9 +124,9 @@ def test_read_erc20(chain_config):
         assert tx_execution_succeeded(read_erc20_deploy_receipt)
 
         # Extract read_erc20 contract address
-        read_erc20_contract_address = read_erc20_deploy_receipt
-        for key in chain_config["contract_address_path"]:
-            read_erc20_contract_address = read_erc20_contract_address[key]
+        read_erc20_contract_address = contract_address_at(
+            read_erc20_deploy_receipt, chain_config["contract_address_path"]
+        )
 
         last_contract_address = read_erc20_contract_address
 

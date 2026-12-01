@@ -9,7 +9,8 @@ a task has a how-to, a design question has an explanation
 
 1. Every change targets the `vX.Y-dev` branch of its line; `main` and `vX.Y` only move by automation and
    `support/scripts/release.sh --promote`
-2. Never edit the version in `pyproject.toml`, `uv.lock` or `CHANGELOG.md` by hand: `support/scripts/release.sh` owns them
+2. Never edit the version in `pyproject.toml`, `uv.lock` or `CHANGELOG.md` by hand: `support/scripts/release.sh` owns them.
+   The 1 exception opens a new line, see [new-line.md](docs/contributing/howto/releasing/new-line.md#1-branches)
 3. Keep behavior in parity with genlayer-js; a divergence is a bug in 1 of them unless the PR says why
 4. A test touching a network carries the `localnet`, `studionet` or `testnet` marker of every network it needs
 
@@ -34,10 +35,10 @@ a task has a how-to, a design question has an explanation
 - [first-contribution.md](docs/contributing/tutorial/first-contribution.md) — clone, change, test, commit, open the PR
 
 ## How-To
-- [setup.md](docs/contributing/howto/setup.md) — uv dev environment, editable install into another project
+- [setup.md](docs/contributing/howto/setup.md) — uv dev environment, dependency bounds, hooks, editable install into another project
 - [testing.md](docs/contributing/howto/testing.md) — unit, smoke and e2e suites, markers, environment variables
 - [committing.md](docs/contributing/howto/committing.md) — conventional commits and how each type moves the version
-- [pr.md](docs/contributing/howto/pr.md) — target branch, required checks, cross-repo E2E, landing
+- [pr.md](docs/contributing/howto/pr.md) — target branch, required checks, cross-repo E2E and its failures, landing
 - [review-ready.md](docs/contributing/howto/review-ready.md) — the checks a change must pass before it is put up for review
 - [logging.md](docs/contributing/howto/logging.md) — the `genlayer_py` logger and enabling it while developing
 

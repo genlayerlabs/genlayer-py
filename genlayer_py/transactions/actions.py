@@ -1,17 +1,30 @@
 from __future__ import annotations
 
-from genlayer_py.logging import logger
 import json
-from typing import Any, Dict, List, Literal, Optional
-from web3 import Web3
-from web3.types import _Hash32
-from eth_typing import Address, HexStr
-from web3.logs import DISCARD
+import time
+from typing import TYPE_CHECKING, Any, Literal
 
+from eth_typing import Address, HexStr
+from web3 import Web3
+from web3.logs import DISCARD
+from web3.types import _Hash32
+
+from genlayer_py.chains.utils import is_studio_chain
 from genlayer_py.config import transaction_config
+from genlayer_py.consensus.abi import (
+    ADDRESS_MANAGER_ABI,
+    CONSENSUS_DATA_BIG_ROUNDS_ABI,
+    ROUNDS_STORAGE_READ_ABI,
+    TRANSACTION_MANAGER_READ_ABI,
+)
+from genlayer_py.exceptions import GenLayerError
+from genlayer_py.logging import logger
+from genlayer_py.provider.provider import rpc_result
 from genlayer_py.types import (
-    ExecutionResult,
     EXECUTION_RESULT_NUMBER_TO_NAME,
+    ExecutionResult,
+    GenLayerRawTransaction,
+    GenLayerTransaction,
 )
 from genlayer_py.types.transactions import (
     PROTOCOL_TRANSACTION_STATUS_NAME_TO_NUMBER,
@@ -23,21 +36,10 @@ from genlayer_py.types.transactions import (
     transaction_lifecycle_from_protocol_status,
     transaction_outcome_from_protocol_result,
 )
-from genlayer_py.consensus.abi import (
-    ADDRESS_MANAGER_ABI,
-    CONSENSUS_DATA_BIG_ROUNDS_ABI,
-    ROUNDS_STORAGE_READ_ABI,
-    TRANSACTION_MANAGER_READ_ABI,
-)
-from genlayer_py.exceptions import GenLayerError
-from typing import TYPE_CHECKING
-from genlayer_py.types import GenLayerTransaction, GenLayerRawTransaction
-import time
-from genlayer_py.chains.utils import is_studio_chain
 from genlayer_py.utils.jsonifier import (
+    b64_to_array,
     calldata_to_user_friendly_json,
     result_to_user_friendly_json,
-    b64_to_array,
 )
 
 # Fields to remove from simplified transaction receipts
@@ -83,7 +85,7 @@ if TYPE_CHECKING:
 TRANSACTION_ARRAY_PAGE_SIZE = 64
 
 
-def _normalize_execution_result_name(value: Any) -> Optional[ExecutionResult]:
+def _normalize_execution_result_name(value: Any) -> ExecutionResult | None:
     if isinstance(value, ExecutionResult):
         return value
     if isinstance(value, str) and value in ExecutionResult._value2member_map_:
@@ -173,7 +175,7 @@ def _wait_for_transaction(
         f"Last observed lifecycle state: '{last_state or '<unknown>'}'. "
         f"This may indicate the transaction is still processing, or the network is experiencing delays. "
         f"Consider increasing 'retries' or 'interval' parameters.\n"
-        f"Transaction object simplified: {json.dumps(_simplify_transaction_receipt(transaction), indent=2, default=str)}"
+        f"Transaction object simplified: {json.dumps(_simplify_transaction_receipt(transaction) if transaction is not None else None, indent=2, default=str)}"
     )
 
 
@@ -240,6 +242,15 @@ def _call_at_block(contract_function, block_number: int):
     return contract_function.call(block_identifier=block_number)
 
 
+def _consensus_data_contract(self: GenLayerClient):
+    contract = self.chain.consensus_data_contract
+    if contract is None:
+        raise GenLayerError("consensus_data_contract not configured for this chain")
+    return self.w3.eth.contract(
+        address=Web3.to_checksum_address(contract["address"]), abi=contract["abi"]
+    )
+
+
 def _address_manager(
     self: GenLayerClient,
     consensus_data_contract,
@@ -257,7 +268,7 @@ def _resolve_contract(
     self: GenLayerClient,
     address_manager,
     name: str,
-    abi: List[dict],
+    abi: list[dict],
     block_number: int,
 ):
     contract_address = _call_at_block(
@@ -272,8 +283,8 @@ def _read_round_validators(
     round_number: int,
     validators_count: int,
     block_number: int,
-) -> List[Address]:
-    validators: List[Address] = []
+) -> list[Address]:
+    validators: list[Address] = []
     for offset in range(0, validators_count, TRANSACTION_ARRAY_PAGE_SIZE):
         page, total = _call_at_block(
             big_rounds_contract.functions.getRoundValidatorsPaged(
@@ -304,8 +315,8 @@ def _read_consumed_validators(
     transaction_hash: _Hash32,
     validators_count: int,
     block_number: int,
-) -> List[Address]:
-    validators: List[Address] = []
+) -> list[Address]:
+    validators: list[Address] = []
     for offset in range(0, validators_count, TRANSACTION_ARRAY_PAGE_SIZE):
         page, total = _call_at_block(
             big_rounds_contract.functions.getConsumedValidatorsPaged(
@@ -592,7 +603,7 @@ def _studio_protocol_status(value: Any) -> ProtocolTransactionStatus:
 def _studio_transaction_lifecycle_fallback(
     self: GenLayerClient,
     transaction_hash: _Hash32,
-    timestamp: Optional[int],
+    timestamp: int | None,
     cause: Any,
 ) -> ProtocolTransactionLifecycle:
     """Expose only the lifecycle facts current Studio can prove."""
@@ -607,7 +618,8 @@ def _studio_transaction_lifecycle_fallback(
         status_code = int(PROTOCOL_TRANSACTION_STATUS_NAME_TO_NUMBER[status_name])
     except Exception as exc:
         if isinstance(cause, BaseException):
-            raise cause
+            # Re-raise the original RPC error with its own cause intact
+            raise cause  # noqa: B904
         raise GenLayerError(
             "gen_getTransactionLifecycle is unavailable and Studio did not return "
             "a readable stored transaction status"
@@ -631,7 +643,7 @@ def _studio_transaction_lifecycle_fallback(
 def get_transaction_lifecycle(
     self: GenLayerClient,
     transaction_hash: _Hash32,
-    timestamp: Optional[int] = None,
+    timestamp: int | None = None,
 ) -> ProtocolTransactionLifecycle:
     """Return the raw stored/projected resolution-kernel view.
 
@@ -645,7 +657,7 @@ def get_transaction_lifecycle(
             if isinstance(transaction_hash, bytes)
             else transaction_hash
         )
-        params: Dict[str, Any] = {"txId": tx_id}
+        params: dict[str, Any] = {"txId": tx_id}
         if timestamp is not None:
             params["timestamp"] = timestamp
         try:
@@ -667,10 +679,7 @@ def get_transaction_lifecycle(
             raise GenLayerError(f"gen_getTransactionLifecycle failed: {error}")
         return _decode_rpc_transaction_lifecycle(response.get("result"))
 
-    consensus_data_contract = self.w3.eth.contract(
-        address=self.chain.consensus_data_contract["address"],
-        abi=self.chain.consensus_data_contract["abi"],
-    )
+    consensus_data_contract = _consensus_data_contract(self)
     block_number = self.w3.eth.block_number
     return _read_transaction_lifecycle(
         consensus_data_contract,
@@ -685,9 +694,11 @@ def get_transaction(
     transaction_hash: _Hash32,
 ) -> GenLayerTransaction:
     if is_studio_chain(self.chain):
-        transaction = self.provider.make_request(
-            method="eth_getTransactionByHash", params=[transaction_hash]
-        )["result"]
+        transaction = rpc_result(
+            self.provider.make_request(
+                method="eth_getTransactionByHash", params=[transaction_hash]
+            )
+        )
         protocol_status = (
             ProtocolTransactionStatus.PENDING
             if transaction["status"] == "ACTIVATED"
@@ -706,10 +717,7 @@ def get_transaction(
         return _decode_localnet_transaction(transaction)
     # Decode one fixed-block train snapshot. The light record and split array
     # reads avoid the oversized aggregate getTransactionAllData response.
-    consensus_data_contract = self.w3.eth.contract(
-        address=self.chain.consensus_data_contract["address"],
-        abi=self.chain.consensus_data_contract["abi"],
-    )
+    consensus_data_contract = _consensus_data_contract(self)
     block_number = self.w3.eth.block_number
     (
         tx_data,
@@ -745,12 +753,22 @@ def get_transaction(
 
 def _decode_triggered_txs(
     self: GenLayerClient, tx: GenLayerTransaction
-) -> List[HexStr]:
-    lifecycle = tx["lifecycle"]
+) -> list[HexStr]:
+    lifecycle = tx.get("lifecycle")
+    if lifecycle is None:
+        raise GenLayerError("Transaction has no lifecycle")
     state = lifecycle["state"]
     accepted = state == "decided" and lifecycle.get("outcome") == "accepted"
     if not accepted and state != "finalized":
         return []
+
+    block_range = tx.get("read_state_block_range")
+    tx_id = tx.get("tx_id")
+    if block_range is None or tx_id is None:
+        raise GenLayerError("Transaction has no read_state_block_range or tx_id")
+    consensus_main = self.chain.consensus_main_contract
+    if consensus_main is None:
+        raise GenLayerError("consensus_main_contract not configured for this chain")
 
     # hexbytes>=1 drops the 0x prefix from .hex(); geth-style RPCs reject that.
     event_hashes_by_status = {
@@ -762,10 +780,10 @@ def _decode_triggered_txs(
 
     def process_events_for_status(
         event_status: Literal["accepted", "finalized"],
-    ) -> List[HexStr]:
+    ) -> list[HexStr]:
         """Helper function to process events for a given status."""
         event_signature_hash = event_hashes_by_status[event_status]
-        from_block = int(tx["read_state_block_range"]["proposal_block"])
+        from_block = int(block_range["proposal_block"])
         max_range = 10000
         latest_block = self.w3.eth.block_number
         to_block = min(from_block + max_range, latest_block)
@@ -773,8 +791,8 @@ def _decode_triggered_txs(
             {
                 "fromBlock": from_block,
                 "toBlock": to_block,
-                "address": self.chain.consensus_main_contract["address"],
-                "topics": [event_signature_hash, tx["tx_id"]],
+                "address": Web3.to_checksum_address(consensus_main["address"]),
+                "topics": [event_signature_hash, tx_id],
             }
         )
         if not logs:
@@ -783,9 +801,7 @@ def _decode_triggered_txs(
         tx_hash = self.w3.to_hex(logs[0]["transactionHash"])
         tx_receipt = self.w3.eth.wait_for_transaction_receipt(tx_hash)
 
-        consensus_main_contract = self.w3.eth.contract(
-            abi=self.chain.consensus_main_contract["abi"]
-        )
+        consensus_main_contract = self.w3.eth.contract(abi=consensus_main["abi"])
         event = consensus_main_contract.get_event_by_name("InternalMessageProcessed")
         events = event.process_receipt(tx_receipt, DISCARD)
 
@@ -806,7 +822,7 @@ def _decode_triggered_txs(
 def get_triggered_transaction_ids(
     self: GenLayerClient,
     transaction_hash: _Hash32,
-) -> List[HexStr]:
+) -> list[HexStr]:
     if is_studio_chain(self.chain):
         tx = get_transaction(self, transaction_hash)
         return tx.get("triggered_transactions", [])
@@ -819,7 +835,7 @@ def debug_trace_transaction(
     self: GenLayerClient,
     transaction_hash: _Hash32,
     round: int = 0,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     response = self.provider.make_request(
         method="gen_dbg_traceTransaction",
         params=[
@@ -943,27 +959,27 @@ def _simplify_transaction_receipt(tx: GenLayerTransaction) -> GenLayerTransactio
 
                     filtered_dict[key] = simplified_consensus
                     continue
-                elif isinstance(value, (dict, list)):
+                if isinstance(value, (dict, list)):
                     result = remove_non_readable_fields(value, current_path)
                     if result:  # Only include if not empty after filtering
                         filtered_dict[key] = result
                 else:
                     filtered_dict[key] = value
             return filtered_dict
-        elif isinstance(obj, list):
+        if isinstance(obj, list):
             return [remove_non_readable_fields(item, path) for item in obj if item]
-        else:
-            return obj
+        return obj
 
     return remove_non_readable_fields(simplified_tx)
 
 
 def _decode_localnet_transaction(tx: GenLayerTransaction) -> GenLayerTransaction:
-    if "data" not in tx or tx["data"] is None:
+    data = tx.get("data")
+    if data is None:
         return tx
 
     try:
-        leader_receipt = tx.get("consensus_data", {}).get("leader_receipt")
+        leader_receipt = (tx.get("consensus_data") or {}).get("leader_receipt")
         if leader_receipt is not None:
             receipts = (
                 leader_receipt if isinstance(leader_receipt, list) else [leader_receipt]
@@ -986,16 +1002,16 @@ def _decode_localnet_transaction(tx: GenLayerTransaction) -> GenLayerTransaction
                         try:
                             decoded_outputs[key] = result_to_user_friendly_json(value)
                         except Exception as e:
-                            logger.warning(f"Error decoding eq_output {key}: {str(e)}")
+                            logger.warning(f"Error decoding eq_output {key}: {e!s}")
                             decoded_outputs[key] = value
                     receipt["eq_outputs"] = decoded_outputs
 
-        if "calldata" in tx.get("data", {}):
-            tx["data"]["calldata"] = {
-                "base64": tx["data"]["calldata"],
-                **calldata_to_user_friendly_json(b64_to_array(tx["data"]["calldata"])),
+        if "calldata" in data:
+            data["calldata"] = {
+                "base64": data["calldata"],
+                **calldata_to_user_friendly_json(b64_to_array(data["calldata"])),
             }
 
     except Exception as e:
-        logger.warning(f"Error decoding transaction: {str(e)}")
+        logger.warning(f"Error decoding transaction: {e!s}")
     return tx

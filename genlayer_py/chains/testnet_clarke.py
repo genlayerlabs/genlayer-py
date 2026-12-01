@@ -1,16 +1,20 @@
-from genlayer_py.types import (
-    GenLayerChain,
-    NativeCurrency,
-    ContractInfo,
-    SimpleContractInfo,
-)
 from genlayer_py.consensus.abi import (
     APPEALS_ABI,
-    CONSENSUS_MAIN_ABI,
     CONSENSUS_DATA_ABI,
+    CONSENSUS_MAIN_ABI,
 )
 from genlayer_py.staking.abi import STAKING_ABI
-from .testnet_bradbury import testnet_bradbury
+from genlayer_py.types import (
+    ContractInfo,
+    GenLayerChain,
+    NativeCurrency,
+    SimpleContractInfo,
+)
+
+from .testnet_bradbury import FEE_MANAGER_CONTRACT as BRADBURY_FEE_MANAGER_CONTRACT
+from .testnet_bradbury import (
+    ROUNDS_STORAGE_CONTRACT as BRADBURY_ROUNDS_STORAGE_CONTRACT,
+)
 
 # Clarke is a separate deployment on the Bradbury chain, so the chain RPC and
 # explorer are shared
@@ -32,12 +36,12 @@ CONSENSUS_DATA_CONTRACT: ContractInfo = {
 # Clarke runs the Bradbury Phase 3 contracts, so the narrow ABIs are shared
 FEE_MANAGER_CONTRACT: SimpleContractInfo = {
     "address": "0xd072dce2439d46C1F972810C6593D744c919b48a",
-    "abi": testnet_bradbury.fee_manager_contract["abi"],
+    "abi": BRADBURY_FEE_MANAGER_CONTRACT["abi"],
 }
 
 ROUNDS_STORAGE_CONTRACT: SimpleContractInfo = {
     "address": "0xefD3b249591a0fBe1cdf6d3b4e36e7D8Dee7d4C4",
-    "abi": testnet_bradbury.rounds_storage_contract["abi"],
+    "abi": BRADBURY_ROUNDS_STORAGE_CONTRACT["abi"],
 }
 
 APPEALS_CONTRACT: SimpleContractInfo = {

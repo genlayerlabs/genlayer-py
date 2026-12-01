@@ -26,6 +26,7 @@ def test_malformed_calldata_is_rejected(hex_data):
 
 def test_decoded_bytes_are_bytes_and_printable():
     decoded = calldata.decode(calldata.encode({"b": b"\x01\x02"}))
+    assert isinstance(decoded, dict)
     assert type(decoded["b"]) is bytes
     assert calldata.to_str(decoded) == '{"b":b#0102}'
 

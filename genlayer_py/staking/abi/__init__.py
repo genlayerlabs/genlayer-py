@@ -1,5 +1,5 @@
-import json
 import importlib.resources
+import json
 
 with (
     importlib.resources.as_file(
@@ -7,7 +7,7 @@ with (
             "staking_abi.json"
         )
     ) as path,
-    open(path, "r", encoding="utf-8") as f,
+    open(path, encoding="utf-8") as f,
 ):
     STAKING_ABI = json.load(f)
 
@@ -17,7 +17,7 @@ with (
             "validator_wallet_abi.json"
         )
     ) as path,
-    open(path, "r", encoding="utf-8") as f,
+    open(path, encoding="utf-8") as f,
 ):
     VALIDATOR_WALLET_ABI = json.load(f)
 

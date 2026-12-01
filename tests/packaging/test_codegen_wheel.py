@@ -1,9 +1,9 @@
 """Exercise generated typing as a wheel consumer, not an editable install."""
 
-from pathlib import Path
 import shutil
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 

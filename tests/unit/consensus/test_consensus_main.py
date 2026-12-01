@@ -1,12 +1,13 @@
+from web3 import Web3
+
+from genlayer_py.abi import calldata
 from genlayer_py.consensus.consensus_main import (
+    decode_add_transaction_data,
     encode_add_transaction_data,
     encode_tx_data_call,
     encode_tx_data_deploy,
 )
-from genlayer_py.abi import calldata
-from genlayer_py.consensus.consensus_main import decode_add_transaction_data
 from genlayer_py.transactions import MessageType
-from web3 import Web3
 
 
 def test_codec_add_transaction_data_1():

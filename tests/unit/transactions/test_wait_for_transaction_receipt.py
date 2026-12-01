@@ -1,20 +1,29 @@
-import pytest
+from collections.abc import Mapping
+from typing import Any, cast
 from unittest.mock import patch
+
+import pytest
+from eth_typing import HexStr
+
+from genlayer_py.exceptions import GenLayerError
 from genlayer_py.transactions.actions import (
+    _simplify_transaction_receipt,
+    is_successful,
     wait_for_decision,
     wait_for_finalization,
     wait_for_transaction_receipt,
-    _simplify_transaction_receipt,
-    is_successful,
 )
-from genlayer_py.types import ExecutionResult
-from genlayer_py.exceptions import GenLayerError
+from genlayer_py.types import ExecutionResult, GenLayerTransaction
 
-TX_HASH = "0x4b8037744adab7ea8335b4f839979d20031d83a8ccdf706e0ae61312930335f6"
+TX_HASH = HexStr("0x4b8037744adab7ea8335b4f839979d20031d83a8ccdf706e0ae61312930335f6")
 
 
 def _transaction(lifecycle, **extra):
     return {"hash": TX_HASH, "lifecycle": lifecycle, **extra}
+
+
+def _simplify_raw(data: dict[str, Any]) -> Mapping[str, Any]:
+    return _simplify_transaction_receipt(cast(GenLayerTransaction, data))
 
 
 class TestTransactionWaits:
@@ -105,7 +114,7 @@ class TestTransactionWaits:
     def test_nonexistent_transaction(self, mock_client):
         mock_client.get_transaction.return_value = None
 
-        with pytest.raises(GenLayerError, match="Transaction .* not found"):
+        with pytest.raises(GenLayerError, match=r"Transaction .* not found"):
             wait_for_decision(mock_client, TX_HASH)
 
     def test_invalid_lifecycle_is_rejected(self, mock_client):
@@ -116,7 +125,11 @@ class TestTransactionWaits:
 
     def test_invalid_receipt_wait_target_is_rejected(self, mock_client):
         with pytest.raises(ValueError, match="wait_until"):
-            wait_for_transaction_receipt(mock_client, TX_HASH, wait_until="projected")
+            wait_for_transaction_receipt(
+                mock_client,
+                TX_HASH,
+                wait_until="projected",  # pyright: ignore[reportArgumentType] -- invalid on purpose
+            )
 
 
 class TestIsSuccessful:
@@ -124,19 +137,19 @@ class TestIsSuccessful:
         assert is_successful(
             {
                 "lifecycle": {"state": "decided", "outcome": "accepted"},
-                "tx_execution_result": "1",
+                "tx_execution_result": 1,
             }
         )
         assert not is_successful(
             {
                 "lifecycle": {"state": "decided", "outcome": "undetermined"},
-                "tx_execution_result": "1",
+                "tx_execution_result": 1,
             }
         )
         assert not is_successful(
             {
                 "lifecycle": {"state": "decided", "outcome": "accepted"},
-                "tx_execution_result": "2",
+                "tx_execution_result": 2,
             }
         )
         assert is_successful(
@@ -247,14 +260,14 @@ class TestSimplifyTransactionReceipt:
             },
         }
 
-        result = _simplify_transaction_receipt(data)
+        result = _simplify_raw(data)
 
         # Simple fields are preserved regardless of value
         assert result["hash"] == "0x123"
         assert result["empty_string"] == ""
         assert result["null_value"] is None
         assert result["zero_value"] == 0
-        assert result["false_value"] == False
+        assert result["false_value"] is False
 
         # Note: The current implementation filters out empty lists and dicts
         # due to the `if result:` check for nested structures
@@ -277,7 +290,7 @@ class TestSimplifyTransactionReceipt:
             },
         }
 
-        result = _simplify_transaction_receipt(data)
+        result = _simplify_raw(data)
 
         assert "nested" in result
         assert "raw" not in result["nested"]

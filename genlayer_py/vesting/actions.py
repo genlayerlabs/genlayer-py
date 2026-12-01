@@ -7,11 +7,12 @@ discovery methods operate on a VestingFactory contract address.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, List, Optional, Union
+from typing import TYPE_CHECKING, Any
 
 from eth_account.signers.local import LocalAccount
 from eth_typing import Address, ChecksumAddress
 from hexbytes import HexBytes
+from web3.types import TxParams, Wei
 
 from genlayer_py.exceptions import GenLayerError
 from genlayer_py.vesting.abi import VESTING_ABI
@@ -20,30 +21,30 @@ if TYPE_CHECKING:
     from genlayer_py.client import GenLayerClient
 
 
-AddressLike = Union[Address, ChecksumAddress, str]
-ExtraCidLike = Union[str, bytes, bytearray, HexBytes]
+AddressLike = Address | ChecksumAddress | str
+ExtraCidLike = str | bytes | bytearray | HexBytes
 
 
 def _vesting_address(
-    self: "GenLayerClient", vesting_contract_address: AddressLike
+    self: GenLayerClient, vesting_contract_address: AddressLike
 ) -> ChecksumAddress:
     return self.w3.to_checksum_address(vesting_contract_address)
 
 
-def _vesting(self: "GenLayerClient", vesting_contract_address: AddressLike):
+def _vesting(self: GenLayerClient, vesting_contract_address: AddressLike):
     return self.w3.eth.contract(
         address=_vesting_address(self, vesting_contract_address), abi=VESTING_ABI
     )
 
 
-def _vesting_factory(self: "GenLayerClient", vesting_factory_address: AddressLike):
+def _vesting_factory(self: GenLayerClient, vesting_factory_address: AddressLike):
     return self.w3.eth.contract(
         address=self.w3.to_checksum_address(vesting_factory_address),
         abi=VESTING_ABI,
     )
 
 
-def _extra_cid(extra_cid: Optional[ExtraCidLike]) -> bytes:
+def _extra_cid(extra_cid: ExtraCidLike | None) -> bytes:
     if not extra_cid:
         return b""
     if isinstance(extra_cid, str):
@@ -53,7 +54,7 @@ def _extra_cid(extra_cid: Optional[ExtraCidLike]) -> bytes:
     return bytes(extra_cid)
 
 
-def _sender(self: "GenLayerClient", account: Optional[LocalAccount]) -> LocalAccount:
+def _sender(self: GenLayerClient, account: LocalAccount | None) -> LocalAccount:
     acct = account or self.local_account
     if acct is None:
         raise GenLayerError("No account provided and client has no local_account")
@@ -61,28 +62,29 @@ def _sender(self: "GenLayerClient", account: Optional[LocalAccount]) -> LocalAcc
 
 
 def _send(
-    self: "GenLayerClient",
+    self: GenLayerClient,
     account: LocalAccount,
-    tx: dict,
+    tx: TxParams,
 ) -> HexBytes:
     """Sign and broadcast a prepared transaction dict."""
-    signed = account.sign_transaction(tx)
+    # eth_account types the dict narrower than web3's TxParams
+    signed = account.sign_transaction(tx)  # pyright: ignore[reportArgumentType]
     return self.w3.eth.send_raw_transaction(signed.raw_transaction)
 
 
 def _build(
-    self: "GenLayerClient",
+    self: GenLayerClient,
     account: LocalAccount,
     to: ChecksumAddress,
     data: bytes,
     value: int = 0,
-    gas: Optional[int] = None,
-) -> dict:
-    tx = {
+    gas: int | None = None,
+) -> TxParams:
+    tx: TxParams = {
         "from": account.address,
         "to": to,
         "data": data,
-        "value": value,
+        "value": Wei(value),
         "nonce": self.w3.eth.get_transaction_count(account.address),
         "chainId": self.chain.id,
     }
@@ -95,18 +97,16 @@ def _build(
 # --- read methods -----------------------------------------------------
 
 
-def vested_amount(self: "GenLayerClient", vesting_contract_address: AddressLike) -> int:
+def vested_amount(self: GenLayerClient, vesting_contract_address: AddressLike) -> int:
     return _vesting(self, vesting_contract_address).functions.vestedAmount().call()
 
 
-def unvested_amount(
-    self: "GenLayerClient", vesting_contract_address: AddressLike
-) -> int:
+def unvested_amount(self: GenLayerClient, vesting_contract_address: AddressLike) -> int:
     return _vesting(self, vesting_contract_address).functions.unvestedAmount().call()
 
 
 def withdrawable_amount(
-    self: "GenLayerClient", vesting_contract_address: AddressLike
+    self: GenLayerClient, vesting_contract_address: AddressLike
 ) -> int:
     return (
         _vesting(self, vesting_contract_address).functions.withdrawableAmount().call()
@@ -114,8 +114,8 @@ def withdrawable_amount(
 
 
 def get_vesting_schedule(
-    self: "GenLayerClient", vesting_contract_address: AddressLike
-) -> dict:
+    self: GenLayerClient, vesting_contract_address: AddressLike
+) -> dict[str, Any]:
     contract = _vesting(self, vesting_contract_address)
     return {
         "name": contract.functions.name().call(),
@@ -135,8 +135,8 @@ def get_vesting_schedule(
 
 
 def get_vesting_state(
-    self: "GenLayerClient", vesting_contract_address: AddressLike
-) -> dict:
+    self: GenLayerClient, vesting_contract_address: AddressLike
+) -> dict[str, Any]:
     contract = _vesting(self, vesting_contract_address)
     return {
         "manual_unlocked": contract.functions.manualUnlocked().call(),
@@ -157,10 +157,10 @@ def get_vesting_state(
 
 
 def get_vesting_stake_info(
-    self: "GenLayerClient",
+    self: GenLayerClient,
     vesting_contract_address: AddressLike,
     validator: AddressLike,
-) -> dict:
+) -> dict[str, Any]:
     contract = _vesting(self, vesting_contract_address)
     validator_address = self.w3.to_checksum_address(validator)
     return {
@@ -172,15 +172,15 @@ def get_vesting_stake_info(
 
 
 def get_validator_wallets(
-    self: "GenLayerClient", vesting_contract_address: AddressLike
-) -> List[ChecksumAddress]:
+    self: GenLayerClient, vesting_contract_address: AddressLike
+) -> list[ChecksumAddress]:
     return (
         _vesting(self, vesting_contract_address).functions.getValidatorWallets().call()
     )
 
 
 def validator_wallet_count(
-    self: "GenLayerClient", vesting_contract_address: AddressLike
+    self: GenLayerClient, vesting_contract_address: AddressLike
 ) -> int:
     return (
         _vesting(self, vesting_contract_address).functions.validatorWalletCount().call()
@@ -188,7 +188,7 @@ def validator_wallet_count(
 
 
 def validator_deposited(
-    self: "GenLayerClient",
+    self: GenLayerClient,
     vesting_contract_address: AddressLike,
     wallet: AddressLike,
 ) -> int:
@@ -200,7 +200,7 @@ def validator_deposited(
 
 
 def is_validator_wallet(
-    self: "GenLayerClient",
+    self: GenLayerClient,
     vesting_contract_address: AddressLike,
     wallet: AddressLike,
 ) -> bool:
@@ -212,7 +212,7 @@ def is_validator_wallet(
 
 
 def get_vesting_contract(
-    self: "GenLayerClient",
+    self: GenLayerClient,
     vesting_factory_address: AddressLike,
     beneficiary: AddressLike,
 ) -> ChecksumAddress:
@@ -227,11 +227,11 @@ def get_vesting_contract(
 
 
 def vesting_delegator_join(
-    self: "GenLayerClient",
+    self: GenLayerClient,
     vesting_contract_address: AddressLike,
     validator: AddressLike,
     amount: int,
-    account: Optional[LocalAccount] = None,
+    account: LocalAccount | None = None,
 ) -> HexBytes:
     """Delegates `amount` GEN from a Vesting contract to a validator."""
     sender = _sender(self, account)
@@ -246,11 +246,11 @@ def vesting_delegator_join(
 
 
 def vesting_delegator_exit(
-    self: "GenLayerClient",
+    self: GenLayerClient,
     vesting_contract_address: AddressLike,
     validator: AddressLike,
     shares: int,
-    account: Optional[LocalAccount] = None,
+    account: LocalAccount | None = None,
 ) -> HexBytes:
     """Burns `shares` of a Vesting contract's delegation position."""
     sender = _sender(self, account)
@@ -265,10 +265,10 @@ def vesting_delegator_exit(
 
 
 def vesting_delegator_claim(
-    self: "GenLayerClient",
+    self: GenLayerClient,
     vesting_contract_address: AddressLike,
     validator: AddressLike,
-    account: Optional[LocalAccount] = None,
+    account: LocalAccount | None = None,
 ) -> HexBytes:
     """Claims exited staking funds back into the Vesting contract."""
     sender = _sender(self, account)
@@ -282,11 +282,11 @@ def vesting_delegator_claim(
 
 
 def vesting_validator_join(
-    self: "GenLayerClient",
+    self: GenLayerClient,
     vesting_contract_address: AddressLike,
     operator: AddressLike,
     amount: int,
-    account: Optional[LocalAccount] = None,
+    account: LocalAccount | None = None,
 ) -> HexBytes:
     """Creates a validator wallet using GEN from a Vesting contract."""
     sender = _sender(self, account)
@@ -301,11 +301,11 @@ def vesting_validator_join(
 
 
 def vesting_validator_deposit(
-    self: "GenLayerClient",
+    self: GenLayerClient,
     vesting_contract_address: AddressLike,
     wallet: AddressLike,
     amount: int,
-    account: Optional[LocalAccount] = None,
+    account: LocalAccount | None = None,
 ) -> HexBytes:
     """Adds Vesting-held GEN to one of the Vesting validator wallets."""
     sender = _sender(self, account)
@@ -320,11 +320,11 @@ def vesting_validator_deposit(
 
 
 def vesting_validator_exit(
-    self: "GenLayerClient",
+    self: GenLayerClient,
     vesting_contract_address: AddressLike,
     wallet: AddressLike,
     shares: int,
-    account: Optional[LocalAccount] = None,
+    account: LocalAccount | None = None,
 ) -> HexBytes:
     """Burns `shares` from a Vesting-owned validator wallet."""
     sender = _sender(self, account)
@@ -339,10 +339,10 @@ def vesting_validator_exit(
 
 
 def vesting_validator_claim(
-    self: "GenLayerClient",
+    self: GenLayerClient,
     vesting_contract_address: AddressLike,
     wallet: AddressLike,
-    account: Optional[LocalAccount] = None,
+    account: LocalAccount | None = None,
 ) -> HexBytes:
     """Claims exited validator self-stake back into the Vesting contract."""
     sender = _sender(self, account)
@@ -356,11 +356,11 @@ def vesting_validator_claim(
 
 
 def vesting_validator_initiate_operator_transfer(
-    self: "GenLayerClient",
+    self: GenLayerClient,
     vesting_contract_address: AddressLike,
     wallet: AddressLike,
     new_operator: AddressLike,
-    account: Optional[LocalAccount] = None,
+    account: LocalAccount | None = None,
 ) -> HexBytes:
     """Begins operator transfer for a Vesting-owned validator wallet."""
     sender = _sender(self, account)
@@ -378,10 +378,10 @@ def vesting_validator_initiate_operator_transfer(
 
 
 def vesting_validator_complete_operator_transfer(
-    self: "GenLayerClient",
+    self: GenLayerClient,
     vesting_contract_address: AddressLike,
     wallet: AddressLike,
-    account: Optional[LocalAccount] = None,
+    account: LocalAccount | None = None,
 ) -> HexBytes:
     """Completes operator transfer for a Vesting-owned validator wallet."""
     sender = _sender(self, account)
@@ -396,10 +396,10 @@ def vesting_validator_complete_operator_transfer(
 
 
 def vesting_validator_cancel_operator_transfer(
-    self: "GenLayerClient",
+    self: GenLayerClient,
     vesting_contract_address: AddressLike,
     wallet: AddressLike,
-    account: Optional[LocalAccount] = None,
+    account: LocalAccount | None = None,
 ) -> HexBytes:
     """Cancels operator transfer for a Vesting-owned validator wallet."""
     sender = _sender(self, account)
@@ -414,7 +414,7 @@ def vesting_validator_cancel_operator_transfer(
 
 
 def vesting_validator_set_identity(
-    self: "GenLayerClient",
+    self: GenLayerClient,
     vesting_contract_address: AddressLike,
     wallet: AddressLike,
     moniker: str,
@@ -425,8 +425,8 @@ def vesting_validator_set_identity(
     twitter: str,
     telegram: str,
     github: str,
-    extra_cid: Optional[ExtraCidLike] = None,
-    account: Optional[LocalAccount] = None,
+    extra_cid: ExtraCidLike | None = None,
+    account: LocalAccount | None = None,
 ) -> HexBytes:
     """Sets identity metadata on a Vesting-owned validator wallet."""
     sender = _sender(self, account)
@@ -452,10 +452,10 @@ def vesting_validator_set_identity(
 
 
 def vesting_withdraw(
-    self: "GenLayerClient",
+    self: GenLayerClient,
     vesting_contract_address: AddressLike,
     amount: int,
-    account: Optional[LocalAccount] = None,
+    account: LocalAccount | None = None,
 ) -> HexBytes:
     """Withdraws vested tokens from a Vesting contract to its beneficiary."""
     sender = _sender(self, account)

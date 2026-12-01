@@ -2,11 +2,9 @@
 """Generate Markdown API reference from GenLayerClient docstrings and type hints."""
 
 import inspect
-import importlib
 import os
 import re
 import sys
-from typing import get_type_hints
 
 # Add project root to path
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
@@ -15,17 +13,16 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
 def clean_readme(content):
     lines = content.split("\n")
     lines = [
-        l
-        for l in lines
+        line
+        for line in lines
         if not re.match(
-            r"^\[!\[.*\]\(https://(img\.shields\.io|dcbadge|badge\.fury)", l
+            r"^\[!\[.*\]\(https://(img\.shields\.io|dcbadge|badge\.fury)", line
         )
     ]
     content = "\n".join(lines)
-    content = re.sub(
+    return re.sub(
         r"(## )\S*[\U0001F000-\U0001FFFF\u2600-\u27BF\u200d]+\s*", r"\1", content
     )
-    return content
 
 
 def format_type(annotation):
@@ -62,7 +59,7 @@ def generate_method_doc(name, method):
     lines.append(f"{docstring}\n")
 
     param_parts = []
-    for pname, type_str, required, default in params:
+    for pname, type_str, _required, default in params:
         display = f"{pname}: {type_str}" if type_str else pname
         display += default
         param_parts.append(display)
@@ -75,7 +72,7 @@ def generate_method_doc(name, method):
         for pname, type_str, required, default in params:
             req_str = "yes" if required else "no"
             type_display = f"`{type_str}`" if type_str else ""
-            default_display = default.lstrip(" = ") if default else ""
+            default_display = default.removeprefix(" = ")
             lines.append(
                 f"| {pname} | {type_display} | {req_str} | {default_display} |"
             )
@@ -167,7 +164,7 @@ def main():
 
     readme_path = os.path.join(os.path.dirname(__file__), "..", "..", "README.md")
     index_path = os.path.join(output_dir, "index.md")
-    with open(readme_path, "r") as src, open(index_path, "w") as dst:
+    with open(readme_path) as src, open(index_path, "w") as dst:
         dst.write(clean_readme(src.read()))
     print(f"Generated: {index_path}")
 

@@ -3,9 +3,10 @@ import collections.abc
 import dataclasses
 import typing
 
-from . import consts
 from genlayer_py.exceptions import GenLayerError
 from genlayer_py.types import CalldataAddress
+
+from . import consts
 
 
 class EncodingError(GenLayerError, TypeError):
@@ -60,7 +61,7 @@ class Raw:
     def __repr__(self) -> str:
         return f"Raw({self.data!r})"
 
-    def __eq__(self, other) -> bool:
+    def __eq__(self, other: object) -> bool:
         return isinstance(other, Raw) and self.data == other.data
 
     def __hash__(self) -> int:
@@ -68,8 +69,7 @@ class Raw:
 
 
 type Encodable = (
-    None
-    | int
+    int
     | str
     | CalldataAddress
     | bool
@@ -79,6 +79,7 @@ type Encodable = (
     | collections.abc.Sequence[Encodable]
     | collections.abc.Mapping[str, Encodable]
     | CalldataEncodable
+    | None
 )
 """
 Type that can be encoded into calldata

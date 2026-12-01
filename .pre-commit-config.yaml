@@ -18,8 +18,22 @@ repos:
     hooks:
       - id: black
 
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.6
+    hooks:
+      - id: ruff-check
+        args: [--fix]
+
   - repo: local
     hooks:
+      # Runs from the project venv, since pyright must see the locked dependencies
+      - id: pyright
+        name: pyright
+        entry: uv run --locked pyright
+        language: system
+        types_or: [python, pyi]
+        pass_filenames: false
+        require_serial: true
       - id: markdown-local-links
         name: markdown-local-links
         entry: python support/scripts/md-local-links.py

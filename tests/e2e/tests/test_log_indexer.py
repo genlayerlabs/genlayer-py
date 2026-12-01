@@ -1,10 +1,13 @@
-import pytest
 import os
+from typing import Any
+
+import pytest
 from dotenv import load_dotenv
 
-from genlayer_py import create_client, create_account
-from genlayer_py.chains import localnet, studionet, testnet_bradbury
+from genlayer_py import create_account, create_client
 from genlayer_py.assertions import tx_execution_succeeded
+from genlayer_py.chains import localnet, studionet, testnet_bradbury
+from tests.e2e.helpers import as_dict, contract_address_at
 
 # Load environment variables from .env file
 load_dotenv()
@@ -58,7 +61,7 @@ def test_log_indexer(chain_config):
 
     client = create_client(chain=chain_config["chain"], account=account)
 
-    with open(f"{CONTRACTS_DIR}/{chain_config['contract_file']}", "r") as f:
+    with open(f"{CONTRACTS_DIR}/{chain_config['contract_file']}") as f:
         code = f.read()
 
     # Deploy Contract
@@ -66,7 +69,7 @@ def test_log_indexer(chain_config):
 
     print("deploy_tx_hash", deploy_tx_hash)
     # Wait for transaction with retries if specified
-    wait_kwargs = {
+    wait_kwargs: dict[str, Any] = {
         "transaction_hash": deploy_tx_hash,
         "wait_until": "finalized",
     }
@@ -79,9 +82,9 @@ def test_log_indexer(chain_config):
     assert tx_execution_succeeded(deploy_receipt)
 
     # Extract contract address based on chain-specific path
-    contract_address = deploy_receipt
-    for key in chain_config["contract_address_path"]:
-        contract_address = contract_address[key]
+    contract_address = contract_address_at(
+        deploy_receipt, chain_config["contract_address_path"]
+    )
 
     # Get closest vector when empty
     closest_vector_log_0 = client.read_contract(
@@ -99,7 +102,7 @@ def test_log_indexer(chain_config):
     )
     print("add_log_0_tx_hash", add_log_0_tx_hash)
     # Wait for add_log transaction
-    add_log_0_wait_kwargs = {
+    add_log_0_wait_kwargs: dict[str, Any] = {
         "transaction_hash": add_log_0_tx_hash,
         "wait_until": "finalized",
     }
@@ -111,10 +114,12 @@ def test_log_indexer(chain_config):
     assert tx_execution_succeeded(add_log_0_receipt)
 
     # Get closest vector to log 0
-    closest_vector_log_0 = client.read_contract(
-        address=contract_address,
-        function_name="get_closest_vector",
-        args=["I like mango"],
+    closest_vector_log_0 = as_dict(
+        client.read_contract(
+            address=contract_address,
+            function_name="get_closest_vector",
+            args=["I like mango"],
+        )
     )
     assert float(closest_vector_log_0["similarity"]) > 0.94
     assert float(closest_vector_log_0["similarity"]) < 0.95
@@ -127,7 +132,7 @@ def test_log_indexer(chain_config):
     )
     print("add_log_1_tx_hash", add_log_1_tx_hash)
     # Wait for add_log transaction
-    add_log_1_wait_kwargs = {
+    add_log_1_wait_kwargs: dict[str, Any] = {
         "transaction_hash": add_log_1_tx_hash,
         "wait_until": "finalized",
     }
@@ -139,10 +144,12 @@ def test_log_indexer(chain_config):
     assert tx_execution_succeeded(add_log_1_receipt)
 
     # Get closest vector to log 1
-    closest_vector_log_1 = client.read_contract(
-        address=contract_address,
-        function_name="get_closest_vector",
-        args=["I like carrots"],
+    closest_vector_log_1 = as_dict(
+        client.read_contract(
+            address=contract_address,
+            function_name="get_closest_vector",
+            args=["I like carrots"],
+        )
     )
     assert float(closest_vector_log_1["similarity"]) == 1
 
@@ -154,7 +161,7 @@ def test_log_indexer(chain_config):
     )
     print("update_log_0_tx_hash", update_log_0_tx_hash)
     # Wait for update_log transaction
-    update_log_0_wait_kwargs = {
+    update_log_0_wait_kwargs: dict[str, Any] = {
         "transaction_hash": update_log_0_tx_hash,
         "wait_until": "finalized",
     }
@@ -168,10 +175,12 @@ def test_log_indexer(chain_config):
     assert tx_execution_succeeded(update_log_0_receipt)
 
     # Get closest vector to log 0
-    closest_vector_log_0_2 = client.read_contract(
-        address=contract_address,
-        function_name="get_closest_vector",
-        args=["I like mango a lot"],
+    closest_vector_log_0_2 = as_dict(
+        client.read_contract(
+            address=contract_address,
+            function_name="get_closest_vector",
+            args=["I like mango a lot"],
+        )
     )
     assert float(closest_vector_log_0_2["similarity"]) > 0.94
     assert float(closest_vector_log_0_2["similarity"]) < 0.95
@@ -184,7 +193,7 @@ def test_log_indexer(chain_config):
     )
 
     # Wait for remove_log transaction
-    remove_log_0_wait_kwargs = {
+    remove_log_0_wait_kwargs: dict[str, Any] = {
         "transaction_hash": remove_log_0_tx_hash,
         "wait_until": "finalized",
     }
@@ -197,10 +206,12 @@ def test_log_indexer(chain_config):
     assert tx_execution_succeeded(remove_log_0_receipt)
 
     # Get closest vector to log 0
-    closest_vector_log_0_3 = client.read_contract(
-        address=contract_address,
-        function_name="get_closest_vector",
-        args=["I like to eat mango"],
+    closest_vector_log_0_3 = as_dict(
+        client.read_contract(
+            address=contract_address,
+            function_name="get_closest_vector",
+            args=["I like to eat mango"],
+        )
     )
     assert float(closest_vector_log_0_3["similarity"]) > 0.67
     assert float(closest_vector_log_0_3["similarity"]) < 0.68
@@ -213,7 +224,7 @@ def test_log_indexer(chain_config):
     )
 
     # Wait for add_log transaction
-    add_log_2_wait_kwargs = {
+    add_log_2_wait_kwargs: dict[str, Any] = {
         "transaction_hash": add_log_2_tx_hash,
         "wait_until": "finalized",
     }
@@ -224,10 +235,12 @@ def test_log_indexer(chain_config):
     assert tx_execution_succeeded(add_log_2_receipt)
 
     # Check if new item got id 2
-    closest_vector_log_2 = client.read_contract(
-        address=contract_address,
-        function_name="get_closest_vector",
-        args=["This is the third log"],
+    closest_vector_log_2 = as_dict(
+        client.read_contract(
+            address=contract_address,
+            function_name="get_closest_vector",
+            args=["This is the third log"],
+        )
     )
     assert float(closest_vector_log_2["similarity"]) > 0.99
     assert closest_vector_log_2["id"] == 3

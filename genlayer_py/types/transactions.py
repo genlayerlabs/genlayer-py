@@ -1,24 +1,21 @@
-from genlayer_py.logging import logger
-import rlp
 import base64
-from genlayer_py.abi import calldata
+from dataclasses import dataclass
 from enum import Enum
 from typing import (
-    Dict,
-    Optional,
     Any,
-    TypedDict,
-    List,
-    Tuple,
     Literal,
-    Union,
     NotRequired,
+    TypedDict,
 )
+
+import rlp
 from eth_typing import Address, HexStr
 from web3 import Web3
-from dataclasses import dataclass
-from genlayer_py.utils.jsonifier import RESULT_CODES
+
+from genlayer_py.abi import calldata
 from genlayer_py.consensus.consensus_main import decode_tx_data
+from genlayer_py.logging import logger
+from genlayer_py.utils.jsonifier import RESULT_CODES
 
 
 class ProtocolTransactionStatus(str, Enum):
@@ -123,12 +120,12 @@ class CanceledTransactionLifecycle(TypedDict):
     state: Literal["canceled"]
 
 
-TransactionLifecycle = Union[
-    ProcessingTransactionLifecycle,
-    DecidedTransactionLifecycle,
-    FinalizedTransactionLifecycle,
-    CanceledTransactionLifecycle,
-]
+TransactionLifecycle = (
+    ProcessingTransactionLifecycle
+    | DecidedTransactionLifecycle
+    | FinalizedTransactionLifecycle
+    | CanceledTransactionLifecycle
+)
 
 
 class ProtocolTransactionLifecycle(TypedDict):
@@ -142,7 +139,7 @@ class ProtocolTransactionLifecycle(TypedDict):
     resolution_action_name: ResolutionAction
     resolution_source: int
     resolution_source_name: ResolutionSource
-    decision_id: Optional[str]
+    decision_id: str | None
     decision_active: bool
     evaluated_at: int
 
@@ -170,7 +167,7 @@ PROTOCOL_TRANSACTION_STATUS_NAME_TO_NUMBER = {
     status: str(number) for number, status in enumerate(ProtocolTransactionStatus)
 }
 
-_PROCESSING_PHASE_BY_PROTOCOL_STATUS: Dict[
+_PROCESSING_PHASE_BY_PROTOCOL_STATUS: dict[
     ProtocolTransactionStatus, TransactionProcessingPhase
 ] = {
     ProtocolTransactionStatus.UNINITIALIZED: "uninitialized",
@@ -185,7 +182,7 @@ _PROCESSING_PHASE_BY_PROTOCOL_STATUS: Dict[
 
 
 def transaction_lifecycle_from_protocol_status(
-    status: Union[int, str, ProtocolTransactionStatus],
+    status: int | str | ProtocolTransactionStatus,
 ) -> TransactionLifecycle:
     """Map every stored protocol status to the stable consumer lifecycle."""
 
@@ -262,8 +259,8 @@ TRANSACTION_RESULT_NAME_TO_NUMBER = {
 
 
 def transaction_outcome_from_protocol_result(
-    result: Union[int, str, TransactionResult],
-) -> Optional[TransactionDecisionOutcome]:
+    result: int | str | TransactionResult,
+) -> TransactionDecisionOutcome | None:
     """Return an application outcome when a finalized record preserves one."""
 
     if isinstance(result, TransactionResult):
@@ -349,111 +346,112 @@ TransactionType = Literal["deploy", "call"]
 
 
 class DecodedDeployData(TypedDict, total=False):
-    code: Optional[HexStr]
-    constructor_args: Optional[Any]
-    leader_only: Optional[bool]
-    type: Optional[TransactionType]
-    contract_address: Optional[Address]
+    code: HexStr | None
+    constructor_args: Any | None
+    leader_only: bool | None
+    type: TransactionType | None
+    contract_address: Address | None
 
 
 class DecodedCallData(TypedDict, total=False):
-    call_data: Optional[Any]
-    leader_only: Optional[bool]
-    type: Optional[TransactionType]
+    call_data: Any | None
+    leader_only: bool | None
+    type: TransactionType | None
 
 
 class GenLayerTransaction(TypedDict, total=False):
     """Decoded transaction data returned by get_transaction and wait_for_transaction_receipt."""
 
     # currentTimestamp: testnet
-    current_timestamp: Optional[str]
+    current_timestamp: str | None
 
     # from_address: localnet // sender: testnet
-    from_address: Optional[Address]
-    sender: Optional[Address]
+    from_address: Address | None
+    sender: Address | None
 
     # to_address: localnet // recipient: testnet
-    to_address: Optional[Address]
-    recipient: Optional[Address]
+    to_address: Address | None
+    recipient: Address | None
 
     # numOfInitialValidators: testnet
-    num_of_initial_validators: Optional[str]
-    initial_rotations: Optional[str]
+    num_of_initial_validators: str | None
+    initial_rotations: str | None
 
     # txSlot: testnet
-    tx_slot: Optional[str]
+    tx_slot: str | None
 
     # createdTimestamp: testnet
-    created_timestamp: Optional[str]
+    created_timestamp: str | None
 
     # lastVoteTimestamp: testnet
-    last_vote_timestamp: Optional[str]
+    last_vote_timestamp: str | None
 
     # randomSeed: testnet
-    random_seed: Optional[HexStr]
+    random_seed: HexStr | None
 
     # result: testnet
-    result: Optional[int]
-    result_name: Optional[TransactionResult]
+    result: int | str | None
+    result_name: str | None
 
     # tx_execution_result: testnet (from getTransactionAllData)
-    tx_execution_result: Optional[int]
-    tx_execution_result_name: Optional[str]
+    tx_execution_result: int | None
+    tx_execution_result_name: str | None
 
     # data: localnet // txData: testnet
-    data: Optional[Dict[str, Any]]
-    tx_data: Optional[HexStr]
-    tx_data_decoded: Optional[Dict[str, Any]]
+    data: dict[str, Any] | None
+    tx_data: HexStr | None
+    tx_data_decoded: DecodedDeployData | DecodedCallData | None
 
     # The train stores only the execution hash. `tx_receipt` remains present so
     # callers can distinguish unavailable legacy bytes (`None`) explicitly.
-    tx_execution_hash: Optional[HexStr]
-    tx_receipt: Optional[HexStr]
+    tx_execution_hash: HexStr | None
+    tx_receipt: HexStr | None
 
     # messages: testnet
-    messages: Optional[List[Any]]
+    messages: list[Any] | None
 
     # consumedValidators: testnet
-    consumed_validators: Optional[List[Address]]
+    consumed_validators: list[Address] | None
 
     # queueType: testnet
-    queue_type: Optional[int]
+    queue_type: int | str | None
 
     # queuePosition: testnet
-    queue_position: Optional[str]
+    queue_position: str | None
 
     # activator: testnet
-    activator: Optional[Address]
+    activator: Address | None
 
     # lastLeader: testnet
-    last_leader: Optional[Address]
+    last_leader: Address | None
 
     # Stable consumer lifecycle. Raw protocol values are returned only by
     # GenLayerClient.get_transaction_lifecycle().
     lifecycle: TransactionLifecycle
 
     # hash: localnet // txId: testnet// hash: localnet // txId: testnet
-    hash: Optional[HexStr]
-    tx_id: Optional[HexStr]
+    hash: HexStr | None
+    tx_id: HexStr | None
 
     # readStateBlockRange: testnet
-    read_state_block_range: Optional[Dict[str, Any]]
+    read_state_block_range: dict[str, Any] | None
 
     # numOfRounds: testnet
-    num_of_rounds: Optional[str]
+    num_of_rounds: str | None
 
     # lastRound: testnet
-    last_round: Optional[Dict[str, Any]]
+    last_round: dict[str, Any] | None
 
-    consensus_data: Optional[Dict[str, Any]]
-    nonce: Optional[int]
-    value: Optional[int]
-    type: Optional[int]
-    gaslimit: Optional[int]
-    created_at: Optional[str]
-    r: Optional[int]
-    s: Optional[int]
-    v: Optional[int]
+    consensus_data: dict[str, Any] | None
+    triggered_transactions: list[HexStr]
+    nonce: int | None
+    value: int | None
+    type: int | None
+    gaslimit: int | None
+    created_at: str | None
+    r: int | None
+    s: int | None
+    v: int | None
 
 
 @dataclass
@@ -467,7 +465,7 @@ class GenLayerRawTransaction:
 
         @classmethod
         def from_transaction_data(
-            cls, tx_data: Tuple
+            cls, tx_data: tuple
         ) -> "GenLayerRawTransaction.ReadStateBlockRange":
             return cls(
                 activation_block=tx_data[0],
@@ -475,7 +473,7 @@ class GenLayerRawTransaction:
                 proposal_block=tx_data[2],
             )
 
-        def decode(self) -> Dict[str, Any]:
+        def decode(self) -> dict[str, Any]:
             return {
                 "activation_block": str(self.activation_block),
                 "processing_block": str(self.processing_block),
@@ -491,19 +489,19 @@ class GenLayerRawTransaction:
         appeal_bond: int
         rotations_left: int
         result: int
-        round_validators: List[Address]
-        validator_votes_hash: List[HexStr]
-        validator_result_hash: List[HexStr]
-        validator_votes: List[int]
+        round_validators: list[Address]
+        validator_votes_hash: list[HexStr]
+        validator_result_hash: list[HexStr]
+        validator_votes: list[int]
 
         @classmethod
         def from_light_data(
             cls,
-            tx_data: Tuple,
-            round_validators: List[Address],
-            validator_votes: List[int],
-            validator_votes_hash: List[HexStr],
-            validator_result_hash: List[HexStr],
+            tx_data: tuple[Any, ...],
+            round_validators: list[Address],
+            validator_votes: list[int],
+            validator_votes_hash: list[bytes],
+            validator_result_hash: list[bytes],
         ) -> "GenLayerRawTransaction.LastRound":
             return cls(
                 round=tx_data[0],
@@ -523,7 +521,7 @@ class GenLayerRawTransaction:
                 ],
             )
 
-        def decode(self) -> Dict[str, Any]:
+        def decode(self) -> dict[str, Any]:
             return {
                 "round": str(self.round),
                 "leader_index": str(self.leader_index),
@@ -555,9 +553,9 @@ class GenLayerRawTransaction:
     tx_execution_result: int
     tx_data: HexStr
     tx_execution_hash: HexStr
-    tx_receipt: Optional[HexStr]
-    messages: List[Any]
-    consumed_validators: List[Address]
+    tx_receipt: HexStr | None
+    messages: list[Any]
+    consumed_validators: list[Address]
     queue_type: int
     queue_position: int
     activator: Address
@@ -571,12 +569,12 @@ class GenLayerRawTransaction:
     @classmethod
     def from_transaction_data_light(
         cls,
-        tx_data: Tuple,
-        round_validators: List[Address],
-        validator_votes: List[int],
-        validator_votes_hash: List[HexStr],
-        validator_result_hash: List[HexStr],
-        consumed_validators: List[Address],
+        tx_data: tuple[Any, ...],
+        round_validators: list[Address],
+        validator_votes: list[int],
+        validator_votes_hash: list[bytes],
+        validator_result_hash: list[bytes],
+        consumed_validators: list[Address],
         tx_execution_result: int,
         num_of_initial_validators: int,
     ) -> "GenLayerRawTransaction":
@@ -660,7 +658,7 @@ class GenLayerRawTransaction:
             "triggered_transactions": [],
         }
 
-    def _decode_leader_receipt(self) -> Dict[str, Any]:
+    def _decode_leader_receipt(self) -> list[dict[str, Any]] | None:
         if not self.tx_receipt or self.tx_receipt == "0x" or len(self.tx_receipt) <= 2:
             return None
         try:
@@ -704,8 +702,8 @@ class GenLayerRawTransaction:
             return None
 
     def _decode_pending_transactions(
-        self, pending_transactions: List[bytes]
-    ) -> List[Dict[str, Any]]:
+        self, pending_transactions: list[list[bytes]]
+    ) -> list[dict[str, Any]]:
         decoded_pending_transactions = []
         for pending_transaction in pending_transactions:
             decoded_pending_transactions.append(
@@ -728,19 +726,19 @@ class GenLayerRawTransaction:
             )
         return decoded_pending_transactions
 
-    def _decode_eq_outputs(self, eq_outputs: List[bytes]) -> Dict[int, str]:
+    def _decode_eq_outputs(self, eq_outputs: list[list[Any]]) -> dict[int, str]:
         decoded_eq_outputs = {}
         for eq_output in eq_outputs:
             key = int.from_bytes(eq_output[0], byteorder="big")
             decoded_eq_outputs[key] = base64.b64encode(eq_output[1][1]).decode("utf-8")
         return decoded_eq_outputs
 
-    def _decode_input_data(self) -> Union[DecodedDeployData, DecodedCallData, None]:
+    def _decode_input_data(self) -> DecodedDeployData | DecodedCallData | None:
         if not self.tx_data or self.tx_data == "0x" or len(self.tx_data) <= 2:
             return None
 
         try:
-            decoded_data = decode_tx_data(self.tx_data)
+            decoded_data = decode_tx_data(Web3.to_bytes(hexstr=self.tx_data))
             if decoded_data is None:
                 return None
             if decoded_data["type"] == "deploy":

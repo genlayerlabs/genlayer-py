@@ -2,7 +2,6 @@ import dataclasses
 from unittest.mock import Mock
 
 import genlayer_py
-
 from genlayer_py.chains import __all__ as chain_exports
 from genlayer_py.chains.localnet import localnet
 from genlayer_py.chains.studio_devnet import (
@@ -13,8 +12,8 @@ from genlayer_py.chains.studio_devnet import (
 from genlayer_py.chains.studionet import studionet
 from genlayer_py.chains.testnet_bradbury import testnet_bradbury
 from genlayer_py.chains.testnet_clarke import testnet_clarke
-from genlayer_py.staking.abi import STAKING_ABI
 from genlayer_py.chains.utils import is_studio_chain
+from genlayer_py.staking.abi import STAKING_ABI
 from genlayer_py.types import GenLayerChain
 
 
@@ -152,6 +151,7 @@ def test_bradbury_targets_the_phase_3_deployment():
         "appeals_contract": "0x10F2d70ABB8F588f96bEB1a02c99163EB75A2CF1",
         "staking_contract": "0xcE16862EAf10B97A0619BeBb662991fb4a52e346",
     }
+    assert testnet_bradbury.staking_contract is not None
     assert testnet_bradbury.staking_contract["abi"] is STAKING_ABI
 
 

@@ -6,6 +6,10 @@ verifies, so a divergence here is a real interoperability break rather than a
 cosmetic difference — pin the exact bytes, not just internal consistency.
 """
 
+from dataclasses import replace
+
+from eth_utils.address import to_checksum_address
+
 from genlayer_py.staking.operator_registration import (
     OPERATOR_REGISTRATION_DOMAIN,
     OperatorRegistrationContext,
@@ -19,8 +23,8 @@ OTHER_OPERATOR_KEY = (
     "0x0000000000000000000000000000000000000000000000000000000000000003"
 )
 CONTEXT = OperatorRegistrationContext(
-    registrar="0x1111111111111111111111111111111111111111",
-    owner="0x2222222222222222222222222222222222222222",
+    registrar=to_checksum_address("0x1111111111111111111111111111111111111111"),
+    owner=to_checksum_address("0x2222222222222222222222222222222222222222"),
     chain_id=61999,
 )
 
@@ -54,18 +58,19 @@ def test_rejects_wrong_key_and_cross_domain_proofs():
     wrong_key = create_operator_registration(OTHER_OPERATOR_KEY, CONTEXT)
 
     assert not verify_operator_registration(
-        OperatorRegistrationProofLike(registration, wrong_key.possession_proof), CONTEXT
+        replace(registration, possession_proof=wrong_key.possession_proof), CONTEXT
     )
-    for field, value in (
-        ("registrar", "0x3333333333333333333333333333333333333333"),
-        ("owner", "0x4444444444444444444444444444444444444444"),
-        ("chain_id", CONTEXT.chain_id + 1),
+    for mutated in (
+        replace(
+            CONTEXT,
+            registrar=to_checksum_address("0x3333333333333333333333333333333333333333"),
+        ),
+        replace(
+            CONTEXT,
+            owner=to_checksum_address("0x4444444444444444444444444444444444444444"),
+        ),
+        replace(CONTEXT, chain_id=CONTEXT.chain_id + 1),
     ):
-        mutated = OperatorRegistrationContext(
-            registrar=value if field == "registrar" else CONTEXT.registrar,
-            owner=value if field == "owner" else CONTEXT.owner,
-            chain_id=value if field == "chain_id" else CONTEXT.chain_id,
-        )
         assert not verify_operator_registration(registration, mutated)
 
 
@@ -75,9 +80,9 @@ def test_binds_rotation_proofs_to_the_wallet_not_the_factory():
     Reusing one for the other is the easy mistake, and it fails silently — the
     proof simply does not verify — so pin it.
     """
-    factory = "0x1111111111111111111111111111111111111111"
-    wallet = "0x5555555555555555555555555555555555555555"
-    owner = "0x2222222222222222222222222222222222222222"
+    factory = to_checksum_address("0x1111111111111111111111111111111111111111")
+    wallet = to_checksum_address("0x5555555555555555555555555555555555555555")
+    owner = to_checksum_address("0x2222222222222222222222222222222222222222")
 
     join = create_operator_registration(
         OPERATOR_KEY,
@@ -92,12 +97,3 @@ def test_binds_rotation_proofs_to_the_wallet_not_the_factory():
     assert not verify_operator_registration(join, rotation_context)
     assert rotation.possession_proof != join.possession_proof
     assert rotation.operator == join.operator
-
-
-class OperatorRegistrationProofLike:
-    """Swaps in a foreign signature while keeping the advertised identity."""
-
-    def __init__(self, registration, possession_proof):
-        self.operator = registration.operator
-        self.operator_pub_key = registration.operator_pub_key
-        self.possession_proof = possession_proof

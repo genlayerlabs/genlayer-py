@@ -5,7 +5,7 @@ only so the SDK can still decode or deliberately produce historical payloads
 without letting an old selector leak back into the public contract surface.
 """
 
-import eth_utils
+from eth_utils.crypto import keccak
 
 LEGACY_ADD_TRANSACTION_ARGUMENT_TYPES = (
     "address",
@@ -18,6 +18,6 @@ LEGACY_ADD_TRANSACTION_ARGUMENT_TYPES = (
 LEGACY_ADD_TRANSACTION_SIGNATURE = (
     "addTransaction(address,address,uint256,uint256,bytes,uint256)"
 )
-LEGACY_ADD_TRANSACTION_SELECTOR = eth_utils.keccak(
-    text=LEGACY_ADD_TRANSACTION_SIGNATURE
-)[:4].hex()
+LEGACY_ADD_TRANSACTION_SELECTOR = keccak(text=LEGACY_ADD_TRANSACTION_SIGNATURE)[
+    :4
+].hex()

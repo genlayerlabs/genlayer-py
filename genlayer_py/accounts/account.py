@@ -1,7 +1,6 @@
 from eth_account import Account
-from eth_account.types import PrivateKeyType
 from eth_account.signers.local import LocalAccount
-from typing import Optional
+from eth_account.types import PrivateKeyType
 
 
 def generate_private_key() -> PrivateKeyType:
@@ -10,7 +9,7 @@ def generate_private_key() -> PrivateKeyType:
 
 
 def create_account(
-    account_private_key: Optional[PrivateKeyType] = None,
+    account_private_key: PrivateKeyType | None = None,
 ) -> LocalAccount:
     private_key = account_private_key
     if account_private_key is None:

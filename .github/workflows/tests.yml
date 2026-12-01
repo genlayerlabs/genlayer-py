@@ -6,7 +6,8 @@ on:
       - 'v*-dev'
   workflow_call:
   pull_request:
-    types: [opened, reopened, synchronize, ready_for_review]
+    # edited: a new title or base changes what the commit and branch checks see
+    types: [opened, reopened, synchronize, edited, ready_for_review]
 
 jobs:
   run-unit-tests:
@@ -60,9 +61,35 @@ jobs:
       - name: Check | Run Pre-commit Hooks
         run: uv run --locked pre-commit run --all-files --show-diff-on-failure
 
+  branch-policy:
+    uses: ./.github/workflows/branch-policy.yml
+
+  commit-messages:
+    name: Commit messages
+    runs-on: ubuntu-latest
+    steps:
+      - name: Setup | Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check | PR Title
+        if: github.event_name == 'pull_request'
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        # A squash merge uses it as the subject
+        run: python3 support/scripts/check-commit-message.py --message-text "${PR_TITLE}"
+
+      - name: Check | Commits
+        if: success() || failure()
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.event.after }}
+        run: python3 support/scripts/check-commit-message.py --range "${BASE_SHA}" "${HEAD_SHA}"
+
   validate-end:
     name: validate-end
-    needs: [run-unit-tests, pre-commit]
+    needs: [run-unit-tests, pre-commit, branch-policy, commit-messages]
     # Runs even when a dependency fails, since a skipped required check counts as passed
     if: always()
     runs-on: ubuntu-latest

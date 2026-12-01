@@ -23,7 +23,8 @@ promotion PR, and `vX.Y` is fast-forwarded to that exact commit
 
 A merge or squash commit is a commit `E2E Tests` did not run on. A squash also breaks ancestry between dev and stable,
 so the next promotion conflicts on the version lines. The same holds for PRs into dev: a fast-forward keeps the tested
-commit and the landed commit identical
+commit and the landed commit identical. The 1 exception records a previous line's first final in a line cut before it,
+and is itself tested and pushed as is, see [new-line.md](../howto/releasing/new-line.md#4-before-the-first-final)
 
 ## Why the Merge Hold
 

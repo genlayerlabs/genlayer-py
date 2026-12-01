@@ -9,7 +9,6 @@ from web3.types import ENS, BlockIdentifier, Nonce, _Hash32
 
 from genlayer_py.accounts.actions import fund_account, get_current_nonce
 from genlayer_py.chains.actions import initialize_consensus_smart_contract
-from genlayer_py.config import transaction_config
 from genlayer_py.contracts.actions import (
     appeal_transaction,
     can_appeal,
@@ -376,14 +375,15 @@ class GenLayerClient(Eth):
         self,
         transaction_hash: _Hash32,
         wait_until: Literal["decided", "finalized"] = "decided",
-        interval: int = transaction_config.wait_interval,
-        retries: int = transaction_config.retries,
+        interval: int | None = None,
+        retries: int | None = None,
         full_transaction: bool = False,
     ) -> GenLayerTransaction:
         """Poll for a stored decision (default) or stored finalization.
 
         Polls every ``interval`` ms at most ``retries`` times, then raises
-        ``GenLayerError``; also raises it if the transaction is missing, or is
+        ``GenLayerError``; either left as ``None`` reads ``transaction_config``
+        at call time. Also raises it if the transaction is missing, or is
         canceled while waiting for ``finalized``. The result is simplified
         unless ``full_transaction``.
         """
@@ -399,8 +399,8 @@ class GenLayerClient(Eth):
     def wait_for_decision(
         self,
         transaction_hash: _Hash32,
-        interval: int = transaction_config.wait_interval,
-        retries: int = transaction_config.retries,
+        interval: int | None = None,
+        retries: int | None = None,
         full_transaction: bool = False,
     ) -> GenLayerTransaction:
         """Poll until the stored transaction state is decided or terminal.
@@ -418,8 +418,8 @@ class GenLayerClient(Eth):
     def wait_for_finalization(
         self,
         transaction_hash: _Hash32,
-        interval: int = transaction_config.wait_interval,
-        retries: int = transaction_config.retries,
+        interval: int | None = None,
+        retries: int | None = None,
         full_transaction: bool = False,
     ) -> GenLayerTransaction:
         """Poll until the stored transaction state is finalized.

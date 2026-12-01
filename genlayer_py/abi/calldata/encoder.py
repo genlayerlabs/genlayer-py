@@ -18,6 +18,8 @@ class CalldataEncodable(metaclass=abc.ABCMeta):
     Abstract class to support calldata encoding for custom types
     """
 
+    __slots__ = ()
+
     @abc.abstractmethod
     def __to_calldata__(self) -> "Encodable":
         """
@@ -33,6 +35,8 @@ class DataclassMixin(CalldataEncodable):
     """
     Mixin for dataclasses: encodes as a map of field name to field value
     """
+
+    __slots__ = ()
 
     def __to_calldata__(self) -> "Encodable":
         if not dataclasses.is_dataclass(self):

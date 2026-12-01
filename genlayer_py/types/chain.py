@@ -2,7 +2,7 @@ from dataclasses import dataclass
 from typing import Any, TypedDict
 
 
-@dataclass
+@dataclass(slots=True)
 class NativeCurrency:
     name: str
     symbol: str

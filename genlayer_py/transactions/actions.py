@@ -133,10 +133,14 @@ def _wait_for_transaction(
     self: GenLayerClient,
     transaction_hash: _Hash32,
     wait_until: Literal["decided", "finalized"],
-    interval: int = transaction_config.wait_interval,
-    retries: int = transaction_config.retries,
+    interval: int | None = None,
+    retries: int | None = None,
     full_transaction: bool = False,
 ) -> GenLayerTransaction:
+    if interval is None:
+        interval = transaction_config.wait_interval
+    if retries is None:
+        retries = transaction_config.retries
     attempts = 0
     transaction = None
     last_state = None
@@ -182,8 +186,8 @@ def _wait_for_transaction(
 def wait_for_decision(
     self: GenLayerClient,
     transaction_hash: _Hash32,
-    interval: int = transaction_config.wait_interval,
-    retries: int = transaction_config.retries,
+    interval: int | None = None,
+    retries: int | None = None,
     full_transaction: bool = False,
 ) -> GenLayerTransaction:
     """Poll until the stored transaction state is decided or terminal."""
@@ -201,8 +205,8 @@ def wait_for_decision(
 def wait_for_finalization(
     self: GenLayerClient,
     transaction_hash: _Hash32,
-    interval: int = transaction_config.wait_interval,
-    retries: int = transaction_config.retries,
+    interval: int | None = None,
+    retries: int | None = None,
     full_transaction: bool = False,
 ) -> GenLayerTransaction:
     """Poll until the stored transaction state is finalized."""
@@ -221,8 +225,8 @@ def wait_for_transaction_receipt(
     self: GenLayerClient,
     transaction_hash: _Hash32,
     wait_until: Literal["decided", "finalized"] = "decided",
-    interval: int = transaction_config.wait_interval,
-    retries: int = transaction_config.retries,
+    interval: int | None = None,
+    retries: int | None = None,
     full_transaction: bool = False,
 ) -> GenLayerTransaction:
     """Poll for a stored decision (default) or stored finalization."""

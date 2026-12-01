@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 
 
-@dataclass
+@dataclass(slots=True)
 class TransactionConfig:
     wait_interval: int  # Interval in ms
     retries: int

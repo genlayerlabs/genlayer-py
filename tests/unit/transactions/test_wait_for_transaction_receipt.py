@@ -5,6 +5,7 @@ from unittest.mock import patch
 import pytest
 from eth_typing import HexStr
 
+from genlayer_py.config import transaction_config
 from genlayer_py.exceptions import GenLayerError
 from genlayer_py.transactions.actions import (
     _simplify_transaction_receipt,
@@ -102,6 +103,22 @@ class TestTransactionWaits:
             GenLayerError, match="Last observed lifecycle state: 'processing'"
         ):
             wait_for_decision(mock_client, TX_HASH, retries=1, interval=1)
+
+    @pytest.mark.parametrize("wait", [wait_for_decision, wait_for_transaction_receipt])
+    def test_defaults_follow_transaction_config_set_after_import(
+        self, mock_client, monkeypatch, wait
+    ):
+        monkeypatch.setattr(transaction_config, "retries", 2)
+        monkeypatch.setattr(transaction_config, "wait_interval", 250)
+        mock_client.get_transaction.return_value = _transaction(
+            {"state": "processing", "phase": "pending"}
+        )
+
+        with patch("time.sleep") as sleep, pytest.raises(GenLayerError):
+            wait(mock_client, TX_HASH)
+
+        assert mock_client.get_transaction.call_count == 2
+        sleep.assert_called_with(0.25)
 
     def test_wait_for_finalization_fails_fast_when_canceled(self, mock_client):
         mock_client.get_transaction.return_value = _transaction({"state": "canceled"})

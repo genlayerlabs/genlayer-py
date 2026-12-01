@@ -1,1 +1,3 @@
-from .transactions import transaction_config as transaction_config
+from .transactions import transaction_config
+
+__all__ = ["transaction_config"]

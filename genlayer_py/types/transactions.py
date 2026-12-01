@@ -454,10 +454,10 @@ class GenLayerTransaction(TypedDict, total=False):
     v: int | None
 
 
-@dataclass
+@dataclass(slots=True)
 class GenLayerRawTransaction:
 
-    @dataclass
+    @dataclass(slots=True)
     class ReadStateBlockRange:
         activation_block: int
         processing_block: int
@@ -480,7 +480,7 @@ class GenLayerRawTransaction:
                 "proposal_block": str(self.proposal_block),
             }
 
-    @dataclass
+    @dataclass(slots=True)
     class LastRound:
         round: int
         leader_index: int

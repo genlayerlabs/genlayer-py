@@ -18,11 +18,11 @@ class CalldataAddress:
             if len(val) == 2 + CalldataAddress.SIZE * 2 and val.startswith("0x"):
                 val = bytes.fromhex(val[2:])
             elif len(val) > CalldataAddress.SIZE:
-                val = base64.b64decode(val)
-        else:
+                val = base64.b64decode(val, validate=True)
+        elif isinstance(val, Buffer):
             val = bytes(val)
         if not isinstance(val, bytes) or len(val) != CalldataAddress.SIZE:
-            raise Exception(f"invalid address {val}")
+            raise ValueError(f"invalid address {val!r}")
         self._as_bytes = val
 
     @property
@@ -54,25 +54,29 @@ class CalldataAddress:
     def __hash__(self) -> int:
         return hash(self._as_bytes)
 
-    def __lt__(self, r: "CalldataAddress") -> bool:
-        assert isinstance(r, CalldataAddress)
+    def __lt__(self, r: object) -> bool:
+        if not isinstance(r, CalldataAddress):
+            return NotImplemented
         return self._as_bytes < r._as_bytes
 
-    def __le__(self, r: "CalldataAddress") -> bool:
-        assert isinstance(r, CalldataAddress)
+    def __le__(self, r: object) -> bool:
+        if not isinstance(r, CalldataAddress):
+            return NotImplemented
         return self._as_bytes <= r._as_bytes
 
     def __eq__(self, r: object) -> bool:
         if not isinstance(r, CalldataAddress):
-            return False
+            return NotImplemented
         return self._as_bytes == r._as_bytes
 
-    def __ge__(self, r: "CalldataAddress") -> bool:
-        assert isinstance(r, CalldataAddress)
+    def __ge__(self, r: object) -> bool:
+        if not isinstance(r, CalldataAddress):
+            return NotImplemented
         return self._as_bytes >= r._as_bytes
 
-    def __gt__(self, r: "CalldataAddress") -> bool:
-        assert isinstance(r, CalldataAddress)
+    def __gt__(self, r: object) -> bool:
+        if not isinstance(r, CalldataAddress):
+            return NotImplemented
         return self._as_bytes > r._as_bytes
 
     def __repr__(self) -> str:

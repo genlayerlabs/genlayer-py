@@ -665,16 +665,16 @@ class GenLayerRawTransaction:
             rlp_bytes = Web3.to_bytes(hexstr=self.tx_receipt)
             rlp_decoded_array = rlp.decode(rlp_bytes, strict=False)
             if len(rlp_decoded_array) != 2:
-                raise Exception(
+                raise ValueError(
                     f"[decode_leader_receipt] Unexpected number of elements in RLP data: Got {len(rlp_decoded_array)}, expected 2"
                 )
             execution_result = rlp_decoded_array[0]
             if len(execution_result) != 4:
-                raise Exception(
+                raise ValueError(
                     f"[decode_leader_receipt] Unexpected number of elements in Execution Result data: Got {len(execution_result)}, expected 4"
                 )
             if len(execution_result[0]) != 2:
-                raise Exception(
+                raise ValueError(
                     f"[decode_leader_receipt] Unexpected number of elements in Execution Result [0] data: Got {len(execution_result[0])}, expected 2"
                 )
             result_kind = int.from_bytes(execution_result[0][0], byteorder="big")

@@ -171,8 +171,13 @@ def get_stake_info(
 
 def banned_validators(
     self: "GenLayerClient", start_index: int = 0, size: int = 100
-) -> List[ChecksumAddress]:
-    return _staking(self).functions.banned(start_index, size).call()
+) -> List[tuple]:
+    """Returns a page of banned validators.
+
+    Each entry is the raw ``(validator, untilEpochBanned, permanentlyBanned)``
+    struct returned by ``Staking.getAllBannedValidators``.
+    """
+    return _staking(self).functions.getAllBannedValidators(start_index, size).call()
 
 
 def validator_min_stake(self: "GenLayerClient") -> int:

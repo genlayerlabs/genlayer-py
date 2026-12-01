@@ -1,5 +1,7 @@
 from genlayer_py.types import GenLayerTransaction
 
+__all__ = ["tx_execution_failed", "tx_execution_succeeded"]
+
 
 def tx_execution_succeeded(result: GenLayerTransaction) -> bool:
     consensus_data = result.get("consensus_data")

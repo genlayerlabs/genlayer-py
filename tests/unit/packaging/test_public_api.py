@@ -54,6 +54,7 @@ def test_star_import_does_not_shadow_stdlib_modules():
     [
         NativeCurrency(name="GEN", symbol="GEN", decimals=18),
         TransactionConfig(wait_interval=1, retries=1),
+        deepcopy(chains.localnet),
     ],
     ids=lambda x: type(x).__name__,
 )
@@ -62,12 +63,6 @@ def test_dataclasses_are_slotted(instance):
     with pytest.raises(AttributeError):
         instance.not_a_field = 1
     assert deepcopy(instance) == instance
-
-
-def test_chain_keeps_dict_for_runtime_markers():
-    chain = deepcopy(chains.localnet)
-    setattr(chain, "__consensus_abi_fetched_from_rpc", True)
-    assert getattr(chain, "__consensus_abi_fetched_from_rpc") is True
 
 
 def test_raw_transaction_nested_dataclasses_are_slotted():

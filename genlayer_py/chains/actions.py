@@ -43,11 +43,9 @@ def initialize_consensus_smart_contract(
 
         # Untyped RPC JSON with address and abi checked above; kept as-is
         self.chain.consensus_main_contract = cast(ContractInfo, result)
-        setattr(self.chain, "__consensus_abi_fetched_from_rpc", True)
     except Exception:
         # Some local simulators do not expose sim_getConsensusContract.
         # If we already have a chain-baked ABI, continue using it.
         if has_static_consensus_contract:
-            setattr(self.chain, "__consensus_abi_fetched_from_rpc", False)
             return
         raise

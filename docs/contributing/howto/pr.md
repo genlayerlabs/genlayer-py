@@ -16,10 +16,12 @@
 
 | Check | Gate | Trigger |
 |---|---|---|
-| `Tests` | required | every push to the PR |
-| `Branch Policy` | required | every push to the PR |
+| `validate-end` | required, the only one | every push to the PR, and a title or base edit |
 | `Smoke Tests` | advisory, may fail on testnet capacity | every push, unless the base skips it, see [testing.md](testing.md#smoke) |
 | `E2E Tests` | advisory on a dev branch, required to promote | a `/run-e2e` comment by a member or collaborator |
+
+`validate-end` closes the `Tests` workflow and passes only when all of its jobs pass: unit tests, pre-commit, branch
+policy, and commit messages, which checks every commit message and the PR title, the subject of a squash merge
 
 `E2E Tests` runs the PR against the full stack from [genlayer-e2e](https://github.com/genlayerlabs/genlayer-e2e). Only
 branches listed in its `release-trains.yaml` are enrolled; a PR into another branch gets *Request needs attention*.

@@ -16,7 +16,7 @@ git pull --ff-only origin vX.Y-dev
 git log "$(git describe --tags --abbrev=0)..HEAD" --oneline
 ```
 
-The script needs a green `Tests` run on the commit it starts from
+The script needs the `Tests` runs from pushes of the commit it starts from to be green; PR runs do not count
 
 ## Release Candidate
 

@@ -1,11 +1,11 @@
 name: Branch Policy
 
+# PRs run it through tests.yml, whose validate-end gates it
 on:
-  pull_request:
-    types: [opened, synchronize, reopened, edited, ready_for_review]
   push:
     branches:
       - "**"
+  workflow_call:
   workflow_dispatch:
 
 permissions:

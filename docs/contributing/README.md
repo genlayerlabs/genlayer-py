@@ -8,7 +8,7 @@
 
 ## Requirements
 
-A PR targets the `vX.Y-dev` branch of its line, has a conventional-commit title, and passes `Tests` and `Branch Policy`.
+A PR targets the `vX.Y-dev` branch of its line, has a conventional-commit title, and passes `validate-end`.
 See [pr.md](howto/pr.md)
 
 ## AI Agents

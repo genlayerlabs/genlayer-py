@@ -10,7 +10,7 @@ a task has a how-to, a design question has an explanation
 1. Every change targets the `vX.Y-dev` branch of its line; `main` and `vX.Y` only move by automation and
    `support/scripts/release.sh --promote`
 2. Never edit the version in `pyproject.toml`, `uv.lock` or `CHANGELOG.md` by hand: `support/scripts/release.sh` owns them.
-   The 1 exception opens a new line, see [new-line.md](docs/contributing/howto/releasing/new-line.md#1-branches)
+   The 1 exception opens a new line, see [new-line.md](docs/contributing/howto/releasing/new-line.md#1-switch-and-branches)
 3. Keep behavior in parity with genlayer-js; a divergence is a bug in 1 of them unless the PR says why
 4. A test touching a network carries the `localnet`, `studionet` or `testnet` marker of every network it needs
 

@@ -4,13 +4,13 @@
 
 | Change | Base |
 |---|---|
-| Fix or feature for the current line | `vX.Y-dev` named in `support/ci/ACTIVE_DEV_BRANCH` |
+| Fix or feature for the current line | `vX.Y-dev` named in `support/ci/ACTIVE_DEV_BRANCH` on `main` |
 | Breaking change, or work for the next line | the next `vX.Y-dev`, if it exists |
 | Fix for an older line | that line's `vX.Y-dev`; port it forward in a separate PR |
 
 1. A PR opened against `main` is retargeted to the active dev branch by `Retarget main PRs`
 2. Only the promotion PR targets a stable branch, see [release.md](releasing/release.md). `Branch Policy` enforces it
-   for the active line: it fails a PR into `vX.Y` whose head is not `vX.Y-dev`
+   for every line: it fails a PR into `vX.Y` whose head is not `vX.Y-dev`
 
 ## Checks
 
@@ -44,7 +44,7 @@ come from the release-train matrix in genlayer-e2e, which moves on its own: a ru
 | Symptom | Cause | Fix |
 |---|---|---|
 | *Request needs attention* | The base branch is not enrolled | Enroll it, see [new-line.md](releasing/new-line.md#2-enroll-in-e2e) |
-| A dependent does not install: `genlayer-py>=X.Y.Z` is not satisfied | The matrix moved to a dependent that needs a newer SDK than the branch reports | Raise the reported version, see [new-line.md](releasing/new-line.md#1-branches) |
+| A dependent does not install: `genlayer-py>=X.Y.Z` is not satisfied | The matrix moved to a dependent that needs a newer SDK than the branch reports | Raise the reported version, see [new-line.md](releasing/new-line.md#1-switch-and-branches) |
 | A test fails | A break here, or a component changed its contract | Fix it here, or in that component with `Depends-On` |
 | Provisioning, image pull or runner errors | E2E infrastructure | Report it in genlayer-e2e; comment `/run-e2e` again once it is fixed there |
 

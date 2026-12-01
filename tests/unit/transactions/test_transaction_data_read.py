@@ -5,7 +5,8 @@ from typing import cast
 from unittest.mock import Mock, call
 
 import pytest
-from eth_typing import Hash32, HexStr
+from eth_typing import Address, Hash32, HexStr
+from eth_utils.hexadecimal import decode_hex
 
 import genlayer_py.transactions.actions as transaction_actions
 from genlayer_py.chains import localnet, studio_devnet
@@ -19,6 +20,7 @@ from genlayer_py.consensus.abi import (
     ROUNDS_STORAGE_READ_ABI,
     TRANSACTION_MANAGER_READ_ABI,
 )
+from genlayer_py.consensus.consensus_main import encode_tx_data_call
 from genlayer_py.types import (
     EXECUTION_RESULT_NUMBER_TO_NAME,
     VOTE_TYPE_NUMBER_TO_NAME,
@@ -26,6 +28,7 @@ from genlayer_py.types import (
     VoteType,
 )
 from genlayer_py.types.transactions import (
+    GenLayerRawTransaction,
     ProtocolTransactionStatus,
     ResolutionAction,
     ResolutionSource,
@@ -587,3 +590,27 @@ def test_train_vote_and_execution_enums_cover_every_contract_ordinal():
     assert {
         ordinal: ExecutionResult(member.value) for ordinal, member in expected.items()
     } == EXECUTION_RESULT_NUMBER_TO_NAME
+
+
+def test_train_transaction_decodes_its_tx_data():
+    tx_data = list(_light_transaction())
+    tx_data[10] = decode_hex(
+        encode_tx_data_call("transfer", leader_only=True, args=[7, "x"])
+    )
+
+    decoded = GenLayerRawTransaction.from_transaction_data_light(
+        tuple(tx_data),
+        cast(list[Address], VALIDATORS),
+        [1, 2, 3],
+        [],
+        [],
+        cast(list[Address], CONSUMED_VALIDATORS),
+        1,
+        5,
+    ).decode()
+
+    assert decoded.get("tx_data_decoded") == {
+        "call_data": {"": "transfer", "args": [7, "x"]},
+        "leader_only": True,
+        "type": "call",
+    }

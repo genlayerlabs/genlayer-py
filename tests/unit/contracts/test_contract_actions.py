@@ -582,7 +582,7 @@ def _make_studio_client():
         }
     )
     client.get_transaction_lifecycle = Mock(
-        return_value={"decision_active": True, "decision_id": 42}
+        return_value={"decision_active": True, "decision_id": "42"}
     )
     return client
 
@@ -751,6 +751,18 @@ def test_can_appeal_on_studio_uses_the_active_decision_quote():
 
     assert contract_actions.can_appeal(client, TX_ID) is True
     cast(Mock, client.get_transaction_lifecycle).assert_called_once_with(TX_ID)
+
+
+@pytest.mark.parametrize(("expected", "allowed"), [(42, True), (41, False)])
+def test_can_appeal_on_studio_compares_the_guard_with_the_string_decision_id(
+    expected, allowed
+):
+    client = _make_studio_client()
+
+    assert (
+        contract_actions.can_appeal(client, TX_ID, expected_decision_id=expected)
+        is allowed
+    )
 
 
 def test_encode_submit_appeal_still_requires_a_decision_id_on_the_train_shape():

@@ -79,4 +79,4 @@ new line is forced with a keyword, see [new-line.md](new-line.md)
 1. Merge the promotion PR by the button, auto-merge, `/merge`, `/merge-train` or a self-merge loop
 2. Tag by hand: `publish.yml` rejects a final tag that is not the `vX.Y` head, or an RC tag that is not the dev head
 3. Release from `main` or a stable branch
-4. Edit the version by hand, except when opening a line, see [new-line.md](new-line.md#1-branches)
+4. Edit the version by hand, except when opening a line, see [new-line.md](new-line.md#1-switch-and-branches)

@@ -9,7 +9,7 @@ Why releases move through 2 branches per line, and why only fast-forwards. The s
 |---|---|---|
 | `vX.Y-dev` | Integration: every PR of the line, every release commit | landed PRs, `support/scripts/release.sh` |
 | `vX.Y` | Finals only; tags `vX.Y.Z` | `support/scripts/release.sh --promote` |
-| `main` | Default branch for GitHub UX and tools that need one; not a target | `Fast-forward main`, from `ACTIVE_DEV_BRANCH` |
+| `main` | Default branch for GitHub UX and tools that need one; not a target | `Fast-forward main`, along the line its own `ACTIVE_DEV_BRANCH` names |
 
 Older lines stay open for back-ports: a line without a dev branch gets one cut from its stable branch
 

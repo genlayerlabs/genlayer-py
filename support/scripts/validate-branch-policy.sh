@@ -28,13 +28,11 @@ elif [[ "${active_branch}" != *-dev ]]; then
   warning "${active_branch_file} should normally point to a -dev branch; got ${active_branch}."
 fi
 
-release_branch="${active_branch%-dev}"
 default_branch="${GITHUB_DEFAULT_BRANCH:-}"
 event_name="${GITHUB_EVENT_NAME:-local}"
 base_ref="${GITHUB_BASE_REF:-}"
 head_ref="${GITHUB_HEAD_REF:-}"
 ref_name="${GITHUB_REF_NAME:-}"
-actor="${GITHUB_ACTOR:-}"
 
 if [[ -n "${default_branch}" && "${default_branch}" != "main" ]]; then
   warning "Repository default branch should be main after branch-policy rollout; currently ${default_branch}."
@@ -44,22 +42,18 @@ if [[ -n "${base_ref}" && "${base_ref}" == "main" ]]; then
   warning "PR targets main; retarget-main-prs should move it to ${active_branch}."
 fi
 
-if [[ -n "${base_ref}" && -n "${active_branch}" ]]; then
-  if [[ "${base_ref}" == "${release_branch}" && "${head_ref}" != "${active_branch}" && "${ALLOW_DIRECT_RELEASE_PR:-false}" != "true" ]]; then
-    error "PRs into ${release_branch} must come from ${active_branch}. Merge feature work into ${active_branch}, then promote ${active_branch} -> ${release_branch}."
+# Every line, not only the active one: a stable vX.Y takes only its own vX.Y-dev
+if [[ "${base_ref}" =~ ^v[0-9]+\.[0-9]+$ && "${head_ref}" != "${base_ref}-dev" && "${ALLOW_DIRECT_RELEASE_PR:-false}" != "true" ]]; then
+  error "PRs into ${base_ref} must come from ${base_ref}-dev. Merge feature work into ${base_ref}-dev, then promote ${base_ref}-dev -> ${base_ref}."
+fi
+
+# The forward pushes with a deploy key, which GitHub attributes to whoever added
+# it, so the pushed commit is checked instead of the actor
+if [[ "${event_name}" == "push" && "${ref_name}" == "main" && -n "${active_branch}" ]]; then
+  if ! git fetch --quiet origin "${active_branch}" || ! git merge-base --is-ancestor HEAD FETCH_HEAD; then
+    error "main moved to a commit that is not on ${active_branch}."
   fi
 fi
-
-if [[ "${event_name}" == "push" && "${ref_name}" == "main" ]]; then
-  case "${actor}" in
-    github-actions[bot]|ci-core-e2e-runner[bot])
-      ;;
-    *)
-      error "main should only move by automation from ${active_branch}; direct push actor was ${actor:-unknown}."
-      ;;
-  esac
-fi
-
 if [[ ! -f ".github/workflows/fast-forward-main.yaml" ]]; then
   error ".github/workflows/fast-forward-main.yaml is required."
 fi

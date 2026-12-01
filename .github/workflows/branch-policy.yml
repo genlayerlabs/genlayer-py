@@ -17,6 +17,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The main push check walks history
+          fetch-depth: 0
 
       - name: Validate branch policy
         env:

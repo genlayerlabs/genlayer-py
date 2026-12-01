@@ -544,7 +544,7 @@ class GenLayerClient(Eth):
         """Returns a delegator's stake position on a validator."""
         return get_stake_info(self=self, delegator=delegator, validator=validator)
 
-    def banned_validators(self, start_index: int = 0, size: int = 100) -> List:
+    def banned_validators(self, start_index: int = 0, size: int = 100) -> List[tuple]:
         return banned_validators(self=self, start_index=start_index, size=size)
 
     def validator_min_stake(self) -> int:

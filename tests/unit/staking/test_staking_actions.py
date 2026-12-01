@@ -328,3 +328,34 @@ def test_joined_validators_count_reads_the_registry(monkeypatch):
     client = _client_with_staking_stub(monkeypatch, stub)
 
     assert staking_actions.joined_validators_count(self=client) == 2
+
+
+def test_banned_validators_calls_get_all_banned_validators(monkeypatch):
+    banned = [("0x" + "c3" * 20, 7, False)]
+    calls = []
+
+    class _Stub:
+        functions = None
+
+        def getAllBannedValidators(self, start, size):
+            calls.append((start, size))
+            return SimpleNamespace(call=lambda: banned)
+
+    stub = _Stub()
+    stub.functions = stub
+    client = _client_with_staking_stub(monkeypatch, stub)
+
+    assert (
+        staking_actions.banned_validators(self=client, start_index=3, size=5) == banned
+    )
+    assert calls == [(3, 5)]
+
+
+def test_banned_validators_function_exists_in_staking_abi():
+    # Regression: the action used to call `functions.banned`, which the
+    # Staking ABI does not define.
+    contract = Web3().eth.contract(address=STAKING_ADDR, abi=STAKING_ABI)
+    contract.functions.getAllBannedValidators(0, 10)
+    assert "banned" not in {
+        item["name"] for item in STAKING_ABI if item.get("type") == "function"
+    }

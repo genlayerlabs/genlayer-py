@@ -9,8 +9,10 @@ on:
     branches: ["v[0-9]*"]
   workflow_dispatch:
 
+# The push uses the deploy key, which bypasses main's PR rule but not its
+# no-force-push rules; GITHUB_TOKEN can bypass neither
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: fast-forward-main-${{ github.repository }}
@@ -24,10 +26,13 @@ jobs:
   fast-forward:
     if: github.ref_type == 'branch'
     runs-on: ubuntu-latest
+    # Holds MAIN_FORWARD_DEPLOY_KEY and admits only v[0-9]* refs
+    environment: forward-main
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          ssh-key: ${{ secrets.MAIN_FORWARD_DEPLOY_KEY }}
 
       - name: Fast-forward main to active dev branch
         run: |

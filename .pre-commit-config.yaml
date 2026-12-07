@@ -34,15 +34,13 @@ repos:
         types_or: [python, pyi]
         pass_filenames: false
         require_serial: true
+
+  # Keep the policy in step with .github/pr-lint.toml, which CI applies to the PR title and every commit
+  - repo: https://github.com/genlayerlabs/github-actions
+    rev: bebb912c1ac7502cf8b707ba273666a04023f6ee
+    hooks:
       - id: markdown-local-links
-        name: markdown-local-links
-        entry: python support/scripts/md-local-links.py
-        language: python
-        types: [markdown]
         # Generated from README.md, whose links resolve from the repo root
         exclude: ^docs/api-references/
       - id: check-commit-message
-        name: check-commit-message
-        entry: python support/scripts/check-commit-message.py --message-file
-        language: python
-        stages: [commit-msg]
+        args: [--gitmoji=allow, --gitmoji-max=3]

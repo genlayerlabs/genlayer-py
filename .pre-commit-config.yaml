@@ -37,7 +37,7 @@ repos:
 
   # Keep the policy in step with .github/pr-lint.toml, which CI applies to the PR title and every commit
   - repo: https://github.com/genlayerlabs/github-actions
-    rev: e0aa75e66273ef33801a5b42223d259c8df2f41b
+    rev: bebb912c1ac7502cf8b707ba273666a04023f6ee
     hooks:
       - id: markdown-local-links
         # Generated from README.md, whose links resolve from the repo root

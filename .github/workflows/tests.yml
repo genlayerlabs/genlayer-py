@@ -73,19 +73,9 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Check | PR Title
-        if: github.event_name == 'pull_request'
-        env:
-          PR_TITLE: ${{ github.event.pull_request.title }}
-        # A squash merge uses it as the subject
-        run: python3 support/scripts/check-commit-message.py --message-text "${PR_TITLE}"
-
-      - name: Check | Commits
-        if: success() || failure()
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.event.after }}
-        run: python3 support/scripts/check-commit-message.py --range "${BASE_SHA}" "${HEAD_SHA}"
+      # Policy in .github/pr-lint.toml
+      - name: Check | PR Title, Body and Commits
+        uses: genlayerlabs/github-actions/pr-lint@feat/shared-checks
 
   validate-end:
     name: validate-end

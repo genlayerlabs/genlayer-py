@@ -21,7 +21,8 @@
 | `E2E Tests` | advisory on a dev branch, required to promote | a `/run-e2e` comment by a member or collaborator |
 
 `validate-end` closes the `Tests` workflow and passes only when all of its jobs pass: unit tests, pre-commit, branch
-policy, and commit messages, which checks every commit message and the PR title, the subject of a squash merge
+policy, and commit messages, which checks every commit message, the PR title, the subject of a squash merge, and the
+body against `.github/pr-lint.toml`
 
 `E2E Tests` runs the PR against the full stack from [genlayer-e2e](https://github.com/genlayerlabs/genlayer-e2e). Only
 branches listed in its `release-trains.yaml` are enrolled; a PR into another branch gets *Request needs attention*.
@@ -56,6 +57,8 @@ Each new `/run-e2e` cancels the run in progress on the PR
 2. Body says why, what changed for SDK users, and how it was tested
 3. Name a genlayer-js counterpart PR when the change has one, or say why there is none
 4. Link the issue, if any
+5. A `## Delivery Context` section, when present, holds 1 `Depends-On: <ref>` or `Closes <TEAM>-<n>` per line, and
+   every `##` heading is in Title Case
 
 ## Landing
 

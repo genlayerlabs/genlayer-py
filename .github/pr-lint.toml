@@ -1,0 +1,10 @@
+# Keep [commit] in step with the check-commit-message args in .pre-commit-config.yaml
+[commit]
+gitmoji = "allow"
+gitmoji-max = 3
+check-range = true
+
+# External contributors write free-form bodies: Delivery Context is checked only when present
+[body]
+delivery-context = true
+title-case-headings = true

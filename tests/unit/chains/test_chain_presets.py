@@ -126,8 +126,12 @@ def test_bradbury_targets_the_phase_3_deployment():
     assert testnet_bradbury.id == 4221
     assert not is_studio_chain(testnet_bradbury)
     assert testnet_bradbury.rpc_urls == {
-        "default": {"http": ["https://rpc.testnet-chain.genlayer.com"]}
+        "default": {"http": ["https://rpc.bradbury.genlayer.com"]}
     }
+    assert (
+        testnet_bradbury.broadcast_fallback_rpc_url
+        == "https://rpc.testnet-chain.genlayer.com"
+    )
     assert (
         testnet_bradbury.block_explorers["default"]["url"]
         == "https://scan.testnet-chain.genlayer.com"
@@ -176,8 +180,12 @@ CONTRACT_FIELDS = (
 def test_clarke_targets_the_clarke_deployment():
     assert testnet_clarke.id == 4221
     assert testnet_clarke.rpc_urls == {
-        "default": {"http": ["https://rpc.testnet-chain.genlayer.com"]}
+        "default": {"http": ["https://rpc.clarke.genlayer.com"]}
     }
+    assert (
+        testnet_clarke.broadcast_fallback_rpc_url
+        == "https://rpc.testnet-chain.genlayer.com"
+    )
     addresses = {
         field: getattr(testnet_clarke, field)["address"] for field in CONTRACT_FIELDS
     }

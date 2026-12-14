@@ -49,6 +49,12 @@ chain = dataclasses.replace(studio_devnet, id=61998)
 client = create_client(chain=chain, endpoint="https://<your-studio>/api")
 ```
 
+The public testnet presets, `testnet_clarke` and `testnet_bradbury`, target the GenLayer node RPCs
+`https://rpc.clarke.genlayer.com` and `https://rpc.bradbury.genlayer.com`, as genlayer-js does. Those nodes
+serve the `gen_*` methods and pass `eth_*` calls through to the GenLayer Chain, except
+`eth_sendRawTransaction`. The presets send broadcasts to the chain RPC, `https://rpc.testnet-chain.genlayer.com`,
+through `broadcast_fallback_rpc_url`. Passing your own `endpoint` to `create_client` turns that fallback off.
+
 Here’s how to initialize the client and connect to the GenLayer Simulator:
 
 ### Reading a Transaction

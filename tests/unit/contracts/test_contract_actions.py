@@ -11,6 +11,7 @@ from eth_utils.crypto import keccak
 from web3 import Web3
 
 import genlayer_py.contracts.actions as contract_actions
+from genlayer_py.abi import calldata
 from genlayer_py.chains import localnet
 from genlayer_py.chains.studio_devnet import studio_devnet
 from genlayer_py.chains.testnet_bradbury import testnet_bradbury
@@ -942,6 +943,67 @@ def test_revert_selector_formatter_names_fee_errors():
     error = Exception({"data": "0x632be5a1"})
 
     assert contract_actions._format_rpc_error(error).endswith("(FeeValueMustBeNonZero)")
+
+
+def _read_client(gen_call_result):
+    requests = []
+
+    def make_request(method, params):
+        requests.append((method, params))
+        return {"result": gen_call_result}
+
+    client = cast(
+        GenLayerClient,
+        SimpleNamespace(
+            local_account=SimpleNamespace(address=SENDER),
+            provider=SimpleNamespace(make_request=make_request),
+        ),
+    )
+    return client, requests
+
+
+@pytest.mark.parametrize(
+    "result_form",
+    ["studio_bare_hex", "node_object", "node_object_prefixed"],
+)
+def test_read_contract_decodes_both_gen_call_result_forms(result_form):
+    payload = calldata.encode({"checks": 1, "pages": 1}).hex()
+    gen_call_result = {
+        "studio_bare_hex": payload,
+        "node_object": {"data": payload, "status": {"code": 0, "message": "success"}},
+        "node_object_prefixed": {"data": "0x" + payload, "status": {"code": 0}},
+    }[result_form]
+    client, requests = _read_client(gen_call_result)
+
+    result = contract_actions.read_contract(
+        self=client, address=RECIPIENT, function_name="get_stats"
+    )
+
+    assert result == {"checks": 1, "pages": 1}
+    assert [method for method, _ in requests] == ["gen_call"]
+    assert contract_actions.read_contract(
+        self=client, address=RECIPIENT, function_name="get_stats", raw_return=True
+    ) == ("0x" + payload)
+
+
+def test_read_contract_raises_on_a_failed_gen_call_status():
+    client, _ = _read_client(
+        {"data": "", "status": {"code": 2, "message": "execution failed"}}
+    )
+
+    with pytest.raises(GenLayerError, match="gen_call failed: execution failed"):
+        contract_actions.read_contract(
+            self=client, address=RECIPIENT, function_name="get_stats"
+        )
+
+
+def test_read_contract_rejects_an_unexpected_gen_call_result():
+    client, _ = _read_client({"unexpected": True})
+
+    with pytest.raises(GenLayerError, match="Unexpected gen_call result"):
+        contract_actions.read_contract(
+            self=client, address=RECIPIENT, function_name="get_stats"
+        )
 
 
 def _make_client(add_transaction_abi, chain_id=localnet.id):

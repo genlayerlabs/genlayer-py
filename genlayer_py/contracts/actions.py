@@ -1191,8 +1191,12 @@ def _prepare_transaction(
         **fee_data,
         "chainId": self.chain.id,
     }
+    # JSON-RPC encodes quantities as hex strings. Geth-based nodes, including the
+    # GenLayer Chain RPCs, reject a numeric chainId in eth_estimateGas. The
+    # returned transaction keeps the integer for signing.
+    estimate_request = {**transaction, "chainId": hex(self.chain.id)}
     transaction["gas"] = rpc_result(
-        self.provider.make_request("eth_estimateGas", params=[transaction])
+        self.provider.make_request("eth_estimateGas", params=[estimate_request])
     )
     return transaction
 

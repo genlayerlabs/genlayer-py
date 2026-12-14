@@ -944,6 +944,42 @@ def test_revert_selector_formatter_names_fee_errors():
     assert contract_actions._format_rpc_error(error).endswith("(FeeValueMustBeNonZero)")
 
 
+def test_prepare_transaction_sends_hex_chain_id_to_estimate_gas():
+    requests = []
+
+    def make_request(method, params):
+        requests.append((method, params))
+        return {"result": "0x5208"}
+
+    client = cast(
+        GenLayerClient,
+        SimpleNamespace(
+            chain=SimpleNamespace(id=testnet_bradbury.id),
+            provider=SimpleNamespace(make_request=make_request),
+            get_current_nonce=Mock(return_value=7),
+            w3=SimpleNamespace(
+                to_wei=Web3.to_wei,
+                eth=SimpleNamespace(
+                    get_block=Mock(return_value={"baseFeePerGas": 10_000_000})
+                ),
+            ),
+        ),
+    )
+
+    transaction = contract_actions._prepare_transaction(
+        self=client,
+        sender=SENDER,
+        recipient=RECIPIENT,
+        data=HexStr("0x1234"),
+        value=1,
+    )
+
+    assert [method for method, _ in requests] == ["eth_estimateGas"]
+    assert requests[0][1][0]["chainId"] == hex(testnet_bradbury.id)
+    assert transaction["chainId"] == testnet_bradbury.id
+    assert transaction["gas"] == "0x5208"
+
+
 def _make_client(add_transaction_abi, chain_id=localnet.id):
     chain = SimpleNamespace(
         id=chain_id,

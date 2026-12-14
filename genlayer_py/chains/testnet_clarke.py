@@ -17,8 +17,11 @@ from .testnet_bradbury import (
 )
 
 # Clarke is a separate deployment on the Bradbury chain, so the chain RPC and
-# explorer are shared
-TESTNET_JSON_RPC_URL = "https://rpc.testnet-chain.genlayer.com"
+# explorer are shared. Its GenLayer node RPC serves the gen_* methods and passes
+# eth_* calls through, except eth_sendRawTransaction, which goes to the chain RPC.
+# Same endpoints as genlayer-js testnetClarke.
+TESTNET_JSON_RPC_URL = "https://rpc.clarke.genlayer.com"
+BROADCAST_FALLBACK_JSON_RPC_URL = "https://rpc.testnet-chain.genlayer.com"
 EXPLORER_URL = "https://scan.testnet-chain.genlayer.com"
 
 CONSENSUS_MAIN_CONTRACT: ContractInfo = {
@@ -77,4 +80,5 @@ testnet_clarke: GenLayerChain = GenLayerChain(
     staking_contract=STAKING_CONTRACT,
     default_number_of_initial_validators=5,
     default_consensus_max_rotations=3,
+    broadcast_fallback_rpc_url=BROADCAST_FALLBACK_JSON_RPC_URL,
 )

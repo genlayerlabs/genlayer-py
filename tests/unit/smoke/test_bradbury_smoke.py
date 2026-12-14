@@ -19,7 +19,7 @@ class TestBradburyConfig:
     """Verify Bradbury chain configuration values."""
 
     def test_rpc_url(self):
-        assert TESTNET_JSON_RPC_URL == "https://rpc.testnet-chain.genlayer.com"
+        assert TESTNET_JSON_RPC_URL == "https://rpc.bradbury.genlayer.com"
 
     def test_chain_id(self):
         assert testnet_bradbury.id == 4221

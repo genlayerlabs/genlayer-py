@@ -111,7 +111,12 @@ class GenLayerClient:
         self.chain = chain_config
         self.local_account = account
         url = chain_config.rpc_urls["default"]["http"][0]
-        self.provider = GenLayerProvider(url)
+        self.provider = GenLayerProvider(
+            url,
+            broadcast_fallback_url=getattr(
+                chain_config, "broadcast_fallback_rpc_url", None
+            ),
+        )
         self.w3 = Web3(provider=self.provider)
 
     ## Account actions

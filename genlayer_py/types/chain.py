@@ -41,3 +41,6 @@ class GenLayerChain(Chain):
     default_number_of_initial_validators: int
     default_consensus_max_rotations: int
     is_studio: bool = False
+    # Second RPC for eth_sendRawTransaction when the default RPC does not serve it,
+    # as on the GenLayer node RPCs of the public testnets
+    broadcast_fallback_rpc_url: str | None = None

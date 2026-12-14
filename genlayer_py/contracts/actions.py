@@ -121,16 +121,41 @@ def read_contract(
     }
     if sim_config is not None:
         request_params["sim_config"] = sim_config
-    enc_result = rpc_result(
-        self.provider.make_request(
-            method="gen_call",
-            params=[request_params],
+    enc_result = _gen_call_result_hex(
+        rpc_result(
+            self.provider.make_request(
+                method="gen_call",
+                params=[request_params],
+            )
         )
     )
     prefixed_result = "0x" + enc_result
     if raw_return:
         return prefixed_result
     return calldata.decode(decode_hex(prefixed_result))
+
+
+def _gen_call_result_hex(result: Any) -> str:
+    """Return the unprefixed hex payload of a ``gen_call`` result.
+
+    Studio answers with the payload as a bare hex string. GenLayer node RPCs,
+    such as testnet Clarke's, answer with an object that holds the payload in
+    ``data`` and the execution outcome in ``status``. Mirrors genlayer-js
+    ``extractGenCallResult``.
+    """
+    if isinstance(result, str):
+        return result.removeprefix("0x")
+    if isinstance(result, dict) and "data" in result:
+        status = result.get("status")
+        if isinstance(status, dict) and status.get("code", 0) != 0:
+            raise GenLayerError(
+                f"gen_call failed: {status.get('message') or status.get('code')}"
+            )
+        data = result["data"]
+        if not isinstance(data, str):
+            raise GenLayerError("gen_call returned non-string data")
+        return data.removeprefix("0x")
+    raise GenLayerError(f"Unexpected gen_call result: {str(result)[:200]}")
 
 
 def write_contract(
